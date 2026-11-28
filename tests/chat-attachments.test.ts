@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ChatAttachmentsController} from '../src/hooks/ChatAttachmentsController.ts';
 import {MroyaApi} from '../src/api/client.ts';
+import {ApiError} from '../src/api/errors.ts';
 import type {WorkspaceSource} from '../src/types/source.ts';
 import type {DocumentDto} from '../src/types/documents.ts';
 const id='00000000-0000-4000-8000-000000000001';
@@ -58,4 +59,27 @@ test('XHR uses the existing CSRF session and actual upload progress without a mu
   assert.equal(xhr.url,'/api/v1/documents/upload/?staged=1');assert.equal(xhr.withCredentials,true);
   assert.equal(xhr.headers['X-CSRFToken'],'synthetic-csrf');assert.equal(xhr.headers['Content-Type'],undefined);assert.deepEqual(progress,[0.4,1]);
  }finally{if(previous)globalThis.XMLHttpRequest=previous;else delete (globalThis as any).XMLHttpRequest;}
+});
+
+test('a moderated image shows the server reason, hides its preview and cannot be retried',async()=>{
+ const message='Изображение отклонено из-за графического насилия.';
+ let uploads=0,discards=0;
+ const controller=new ChatAttachmentsController(source({
+  uploadStagedDocument:async()=>{uploads++;throw new ApiError(422,'image_content_blocked',message);},
+  discardStagedUpload:async()=>{discards++;},
+ }),()=>id);
+ controller.start();
+ const file=new File(['synthetic'],'fixture.png',{type:'image/png'});
+ controller.add([file]);
+ await tick();
+ assert.equal(controller.snapshot()[0].error,message);
+ assert.equal(controller.snapshot()[0].status,'blocked');
+ assert.equal(controller.snapshot()[0].previewUrl,null);
+ controller.retry(id);
+ await assert.rejects(controller.prepare([file]));
+ controller.remove(id);
+ assert.equal(controller.snapshot().length,0);
+ assert.equal(uploads,1);
+ assert.equal(discards,0);
+ controller.stop();
 });

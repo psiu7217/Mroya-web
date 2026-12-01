@@ -28,6 +28,21 @@ test('library DTOs accept excluded files and all source pages but reject unsafe 
  assert.throws(()=>readDocumentPage({...page(),next_offset:49}));
 });
 
+test('outdated file review reasons are hidden without losing supported notices',()=>{
+ const legacy={...detail({status:'needs_attention',coverage:'partial'}),review_reasons:['unverified_date','incomplete_text','model_uncertain']};
+ const cleared=readDocumentDetail(legacy,id);
+ assert.equal(cleared.status,'ready');
+ assert.deepEqual(cleared.review_reasons,[]);
+ assert.equal(cleared.coverage,'partial');
+ assert.equal(readDocumentDetail(detail({status:'needs_attention'}),id).status,'ready');
+ const mixed=readDocumentDetail({...legacy,review_reasons:['unverified_facts',...legacy.review_reasons,'unverified_values']},id);
+ assert.equal(mixed.status,'needs_attention');
+ assert.deepEqual(mixed.review_reasons,['unverified_facts','unverified_values']);
+ const unsupported=readDocumentDetail({...legacy,coverage:'unsupported'},id);
+ assert.equal(unsupported.status,'needs_attention');
+ assert.deepEqual(unsupported.review_reasons,[]);
+});
+
 test('generated files retain provenance and the generated collection uses the existing session client',async()=>{
  assert.equal(readDocumentDetail(detail({source:'generated'}),id).source,'generated');
  assert.equal(readDocumentDetail(detail(),id).source,undefined);

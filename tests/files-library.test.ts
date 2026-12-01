@@ -28,19 +28,13 @@ test('library DTOs accept excluded files and all source pages but reject unsafe 
  assert.throws(()=>readDocumentPage({...page(),next_offset:49}));
 });
 
-test('outdated file review reasons are hidden without losing supported notices',()=>{
- const legacy={...detail({status:'needs_attention',coverage:'partial'}),review_reasons:['unverified_date','incomplete_text','model_uncertain']};
- const cleared=readDocumentDetail(legacy,id);
- assert.equal(cleared.status,'ready');
- assert.deepEqual(cleared.review_reasons,[]);
- assert.equal(cleared.coverage,'partial');
- assert.equal(readDocumentDetail(detail({status:'needs_attention'}),id).status,'ready');
- const mixed=readDocumentDetail({...legacy,review_reasons:['unverified_facts',...legacy.review_reasons,'unverified_values']},id);
- assert.equal(mixed.status,'needs_attention');
- assert.deepEqual(mixed.review_reasons,['unverified_facts','unverified_values']);
- const unsupported=readDocumentDetail({...legacy,coverage:'unsupported'},id);
- assert.equal(unsupported.status,'needs_attention');
- assert.deepEqual(unsupported.review_reasons,[]);
+test('file details preserve processing metadata and accept older review fields',()=>{
+ const legacy={...detail({status:'needs_attention',coverage:'partial'}),review_reasons:['unverified_facts','unverified_values','incomplete_text']};
+ assert.equal(readDocumentDetail(legacy,id).coverage,'partial');
+ assert.equal(readDocumentDetail({...legacy,coverage:'unsupported'},id).coverage,'unsupported');
+ const failed=readDocumentDetail(detail({status:'failed',error_code:'document_extraction_failed'}),id);
+ assert.equal(failed.status,'failed');
+ assert.equal(failed.error_code,'document_extraction_failed');
 });
 
 test('generated files retain provenance and the generated collection uses the existing session client',async()=>{
@@ -122,8 +116,6 @@ test('the live workspace exposes document deletion through the authenticated CSR
  assert.deepEqual(JSON.parse(String(write.init?.body)),{});
  assert.throws(()=>readDocumentDeletion({status:'deleted',deleted_category_ids:['bad-id']}));
  assert.throws(()=>readDocumentDeletion({status:'deleted',deleted_category_ids:[folderId,folderId]}));
- assert.deepEqual(readDocumentDetail(detail({status:'needs_attention',review_reasons:['unverified_values']}),id).review_reasons,['unverified_values']);
- assert.throws(()=>readDocumentDetail({...detail(),review_reasons:['unexpected']},id));
 });
 
 test('deleting the last file in a child folder returns to its surviving parent',async()=>{

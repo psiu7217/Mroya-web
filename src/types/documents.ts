@@ -12,7 +12,6 @@ export interface DocumentCategoryDto {
  effective_search_enabled:boolean;policy_source:'model'|'user';version:number;
 }
 export interface DocumentDetail extends DocumentDto {
- review_reasons?:('unverified_facts'|'unverified_values')[];
  summary:string;analysis_version:number;page_count:number;processed_at:string|null;
  analysis_author:'model'|'user';analysis_model:string;
  pages:{page:number;text:string}[];

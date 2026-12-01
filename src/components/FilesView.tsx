@@ -49,9 +49,10 @@ function FileMenu({label,icon,children}:{label:string;icon:React.ReactNode;child
  </details>;
 }
 function Status({file}:{file:DocumentDto}){
- if(file.status==='ready')return null;
- return <span title={file.status==='needs_attention'?t(file.coverage==='unsupported'?'unsupportedText':'reviewHint'):undefined} className={`inline-flex items-center gap-1.5 text-xs ${file.status==='failed'?'text-red-600 dark:text-red-400':file.status==='needs_attention'?'text-amber-700 dark:text-amber-400':'text-[var(--mroya-text-muted)]'}`}>
-  {pending(file)&&<LoaderCircle className="h-3 w-3 animate-spin"/>}{t('status_'+file.status)}</span>;
+ if(pending(file))return <span className="inline-flex items-center gap-1.5 text-xs text-[var(--mroya-text-muted)]">
+  <LoaderCircle className="h-3 w-3 animate-spin"/>{t('status_'+file.status)}</span>;
+ if(file.coverage==='unsupported')return <span className="text-xs text-amber-700 dark:text-amber-400">{t('unsupportedText')}</span>;
+ return null;
 }
 function SearchBadge({enabled}:{enabled:boolean}){return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${enabled?'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400':'bg-[var(--mroya-surface-muted)] text-[var(--mroya-text-muted)]'}`}>
  {enabled?<Search className="h-3 w-3"/>:<SearchX className="h-3 w-3"/>}{t(enabled?'searchable':'storageOnly')}</span>;}
@@ -136,7 +137,6 @@ function Details({runtime, file, onClose, onImageOpen}: {
    {runtime.detailLoading&&!detail&&<p role="status" className="text-sm text-[var(--mroya-text-muted)]">{t('loading')}</p>}
    {runtime.detailError&&<div role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm"><p>{runtime.detailError}</p><button className={`${button} mt-2`} onClick={runtime.onRetryDetail}>{t('refresh')}</button></div>}
    {detail&&<>
-    {detail.status==='failed'&&<p className="text-sm text-red-600 dark:text-red-400">{t('processingFailed')}</p>}
     {!editing?<section className="border-t border-[var(--mroya-divider)] pt-3">
      <h3 className="mb-2 text-sm font-medium">{t(detail.analysis_author==='user'?'yourDescription':detail.source==='generated'?'generationPrompt':'modelDescription')}</h3>
      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--mroya-text-muted)]">{detail.summary||t(pending(detail)?'descriptionPending':'noSummary')}</p>
@@ -157,10 +157,6 @@ function Details({runtime, file, onClose, onImageOpen}: {
        {detail.document_date && <div className="flex flex-wrap items-baseline gap-x-2"><dt className="text-[var(--mroya-text-muted)]">{t('documentDate')}</dt><dd>{date(detail.document_date)}</dd></div>}
       </dl>
       <SearchBadge enabled={detail.searchable}/>
-      {detail.status==='needs_attention' && <div className="text-sm text-amber-800 dark:text-amber-300">
-       <p>{t(detail.coverage==='unsupported'?'unsupportedText':'reviewHint')}</p>
-       {!!detail.review_reasons?.length && <ul className="mt-2 list-disc space-y-1 pl-4">{detail.review_reasons.map(reason=><li key={reason}>{t('review_'+reason)}</li>)}</ul>}
-      </div>}
       {!!detail.keywords?.length && <p className="break-words text-sm"><span className="text-[var(--mroya-text-muted)]">{t('keywords')} · </span>{detail.keywords.join(', ')}</p>}
       {!!detail.facts.length&&<section><h4 className="mb-3 font-medium">{t('selectedFacts')}</h4><ul className="space-y-3 text-sm">{detail.facts.map((fact,i)=><li key={i} className="rounded-xl bg-[var(--mroya-surface-muted)] p-3"><p className="break-words">{fact.text}</p><p className="mt-2 whitespace-pre-wrap break-words text-xs text-[var(--mroya-text-muted)]">{fact.quote}</p><span className="mt-1 block text-xs text-[var(--mroya-text-muted)]">{t('page',{number:fact.page})}</span></li>)}</ul></section>}
       {!!detail.values.length&&<section><h4 className="mb-3 font-medium">{t('selectedValues')}</h4><dl className="space-y-3 text-sm">{detail.values.map((value,i)=><div key={i} className="rounded-xl bg-[var(--mroya-surface-muted)] p-3"><dt className="break-words text-[var(--mroya-text-muted)]">{value.label}</dt><dd className="mt-1 break-words font-medium">{value.value} {value.unit}</dd>{(value.subject||value.observed_on)&&<dd className="mt-1 break-words text-xs">{[value.subject,value.observed_on].filter(Boolean).join(' · ')}</dd>}<dd className="mt-2 whitespace-pre-wrap break-words text-xs text-[var(--mroya-text-muted)]">{value.quote} · {t('page',{number:value.page})}</dd></div>)}</dl></section>}

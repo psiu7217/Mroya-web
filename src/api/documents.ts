@@ -72,9 +72,12 @@ export function readDocumentDetail(value:unknown,id:string):DocumentDetail {
  for(const fact of r.facts as unknown[]){const f=record(fact);requireValue(typeof f.text==='string'&&typeof f.quote==='string'&&Number.isSafeInteger(f.page)&&(f.page as number)>0);}
  for(const value of r.values as unknown[]){const v=record(value);requireValue(typeof v.label==='string'&&typeof v.value==='string'&&typeof v.quote==='string'&&Number.isSafeInteger(v.page)&&(v.page as number)>0
   &&['unit','subject'].every(k=>v[k]===undefined||typeof v[k]==='string')&&(v.observed_on===undefined||v.observed_on===null||typeof v.observed_on==='string'));}
- if(r.review_reasons!==undefined)requireValue(Array.isArray(r.review_reasons)&&r.review_reasons.length<=5
-  &&r.review_reasons.every(reason=>['unverified_facts','unverified_values','unverified_date','incomplete_text','model_uncertain'].includes(reason)));
- return {...d,...r} as unknown as DocumentDetail;
+ const reasons=r.review_reasons===undefined?[]:r.review_reasons;
+ requireValue(Array.isArray(reasons)&&reasons.length<=5
+  &&reasons.every(reason=>['unverified_facts','unverified_values','unverified_date','incomplete_text','model_uncertain'].includes(reason)));
+ const visibleReasons=reasons.filter(reason=>reason==='unverified_facts'||reason==='unverified_values');
+ const status=d.status==='needs_attention'&&!visibleReasons.length&&d.coverage!=='unsupported'?'ready':d.status;
+ return {...d,...r,status,review_reasons:visibleReasons} as unknown as DocumentDetail;
 }
 
 export function readDocumentDeletion(value:unknown):{status:'deleted';deleted_category_ids:string[]}{

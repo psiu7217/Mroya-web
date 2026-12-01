@@ -50,7 +50,7 @@ function FileMenu({label,icon,children}:{label:string;icon:React.ReactNode;child
 }
 function Status({file}:{file:DocumentDto}){
  if(file.status==='ready')return null;
- return <span title={file.status==='needs_attention'?t('reviewHint'):undefined} className={`inline-flex items-center gap-1.5 text-xs ${file.status==='failed'?'text-red-600 dark:text-red-400':file.status==='needs_attention'?'text-amber-700 dark:text-amber-400':'text-[var(--mroya-text-muted)]'}`}>
+ return <span title={file.status==='needs_attention'?t(file.coverage==='unsupported'?'unsupportedText':'reviewHint'):undefined} className={`inline-flex items-center gap-1.5 text-xs ${file.status==='failed'?'text-red-600 dark:text-red-400':file.status==='needs_attention'?'text-amber-700 dark:text-amber-400':'text-[var(--mroya-text-muted)]'}`}>
   {pending(file)&&<LoaderCircle className="h-3 w-3 animate-spin"/>}{t('status_'+file.status)}</span>;
 }
 function SearchBadge({enabled}:{enabled:boolean}){return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${enabled?'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400':'bg-[var(--mroya-surface-muted)] text-[var(--mroya-text-muted)]'}`}>
@@ -158,7 +158,7 @@ function Details({runtime, file, onClose, onImageOpen}: {
       </dl>
       <SearchBadge enabled={detail.searchable}/>
       {detail.status==='needs_attention' && <div className="text-sm text-amber-800 dark:text-amber-300">
-       <p>{t('reviewHint')}</p>
+       <p>{t(detail.coverage==='unsupported'?'unsupportedText':'reviewHint')}</p>
        {!!detail.review_reasons?.length && <ul className="mt-2 list-disc space-y-1 pl-4">{detail.review_reasons.map(reason=><li key={reason}>{t('review_'+reason)}</li>)}</ul>}
       </div>}
       {!!detail.keywords?.length && <p className="break-words text-sm"><span className="text-[var(--mroya-text-muted)]">{t('keywords')} · </span>{detail.keywords.join(', ')}</p>}

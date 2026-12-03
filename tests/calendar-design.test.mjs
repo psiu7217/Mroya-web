@@ -143,16 +143,21 @@ test('Calendar create emits local_only even when connected; every shared status 
  page.unmount();view.unmount();assert.equal(requests,0);
 });
 
-test('live Connections uses the same Google card with real calendars, controlled ON/OFF and no scenario switcher',()=>{
+test('live Connections shows the primary calendar controls without import/export selectors',()=>{
  const view=workspace();let toggles=0;
  const account={id:'account-real',email:'owner@calendar.test',status:'connected',sync_enabled:false,sync_status:'partial',calendars:[{id:'calendar-real',name:'Actual calendar',selected:true,available:true,read_only:false,is_primary:true,export_destination:true}]};
- const model={...view.value,runtime:{calendarAvailable:true,features:{googleCalendar:true}},googleCalendarAvailable:true,googleConnections:[account],selectedGoogleConnectionId:account.id,
-  gcalSyncState:'sync_error',googleCalendarEmail:account.email,importedCalendars:['calendar-real'],exportCalendar:'calendar-real',onToggleAutoSyncGoogleCalendar:()=>toggles++};
+ const model={...view.value,runtime:{calendarAvailable:true,features:{googleCalendar:true}},googleCalendarAvailable:true,googleConnectionsLoaded:true,googleConnections:[account],selectedGoogleConnectionId:account.id,
+  gcalSyncState:'sync_error',googleCalendarEmail:account.email,onToggleAutoSyncGoogleCalendar:()=>toggles++};
  const props=settings(model),page=mount(()=>ConnectionsSettingsView(props));page.flush();
- assert.match(text(page.value),/owner@calendar.test/);assert.match(text(page.value),/Actual calendar/);assert.doesNotMatch(text(page.value),/Design Mode ·|Harbor Labs|demo.calendar/);
- assert.match(text(page.value),/Connected · Auto-sync OFF/);assert.match(text(page.value),/Partial synchronization/);
- find(page.value,node=>node.type==='button'&&node.props.role==='switch').props.onClick();assert.equal(toggles,1);
- assert.ok(all(page.value,node=>node.type==='option'&&node.props.value==='calendar-real').length);page.unmount();view.unmount();
+ assert.ok(find(page.value,node=>node.props?.detail===account.email));
+ assert.match(text(page.value),/primary Google Calendar/);
+ assert.doesNotMatch(text(page.value),/Actual calendar|Configure calendars|Export Mroya events|Design Mode ·|Harbor Labs|demo.calendar/);
+ assert.match(text(page.value),/Partial synchronization/);
+ const autoSync=find(page.value,node=>node.props?.label==='Automatic sync');
+ assert.equal(autoSync.props.checked,false);
+ autoSync.props.onChange(true);assert.equal(toggles,1);
+ assert.equal(all(page.value,node=>node.type==='option'&&node.props.value==='calendar-real').length,0);
+ page.unmount();view.unmount();
 });
 
 test('live Calendar retains failed creation draft; explicit retry confirms the original operation without another create',async()=>{

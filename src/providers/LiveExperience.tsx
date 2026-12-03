@@ -1,6 +1,5 @@
 import {useLiveReminders} from '../hooks/useLiveReminders';
 import {useChatAttachments} from '../hooks/useChatAttachments';
-import {hasFeature} from '../utils/accountRoles';
 import {useMemoryTransfer} from '../hooks/useMemoryTransfer';
 import {usePrivacySettings} from '../hooks/usePrivacySettings';
 import {useSpeechInput} from '../hooks/useSpeechInput';
@@ -47,7 +46,8 @@ export function LiveExperience({install,source,user,onExpired,onLogout}:{install
  const navigation=useWorkspaceNavigation(()=>{layout.closeMobile();setNotice(null);});
  const {section,settings:settingsPage='home',detail}=navigation.route;
  const reminderList=useLiveReminders(source,user.id,state.capabilities?.reminders===true,section==='reminders',confirmedUser.timezone,onExpired);
- const features={googleCalendar:hasFeature(user.role,'google_calendar'),reminders:reminderList.available};
+ const calendarAvailable=state.capabilities?.calendar_rest===true;
+ const googleCalendarSupported=calendarAvailable&&state.capabilities?.connections_rest===true;
  const inSettings=section==='connections';
  const lastNonSettings=React.useRef<NavSection>('chat');
  const visitedNotes=React.useRef(false);
@@ -61,7 +61,8 @@ export function LiveExperience({install,source,user,onExpired,onLogout}:{install
  const [contextOpen,setContextOpen]=useState(false),[focusedMemoryId,setFocusedMemoryId]=useState<string|null>(null);
  const telegram=useTelegramConnection(source,user.id,inSettings&&['connections','telegram','notifications'].includes(settingsPage),onExpired);
  const notifications=useNotificationSettings(source,user.id,telegram,onExpired);
- const calendar=useLiveCalendar(source,user.id,confirmedUser.timezone,state.capabilities?.calendar_rest===true,features.googleCalendar&&state.capabilities?.calendar_rest===true&&state.capabilities?.connections_rest===true,section==='calendar'||inSettings&&['connections','google','calendar-selection'].includes(settingsPage),onExpired,60000);
+ const calendar=useLiveCalendar(source,user.id,confirmedUser.timezone,calendarAvailable,googleCalendarSupported,section==='calendar'||inSettings&&['connections','google','calendar-selection'].includes(settingsPage),onExpired,60000);
+ const features={googleCalendar:googleCalendarSupported&&!calendar.state.googleAccessDenied,reminders:reminderList.available};
  const attachments=useChatAttachments(source,user.id,state.capabilities?.staged_document_uploads===true);
  const files=useFiles(source,user.id,state.capabilities?.documents===true,section==='files',onExpired);
  const images=useImageViewer(source,user.id,section+':'+(state.activeConversationId??''),onExpired);
@@ -78,6 +79,7 @@ export function LiveExperience({install,source,user,onExpired,onLogout}:{install
  const google=calendar.controller.connection;
  const privacy=usePrivacySettings(source,user.id,state.capabilities?.google_data_privacy===true&&inSettings&&settingsPage==='privacy',onExpired);
  const googleView=googleSyncPresentation(google);
+ const googleOAuthNotice=calendar.state.oauthNotice?tr(calendar.state.oauthNotice,{ns:'connections'}):undefined;
  const diagnostics=useChatDiagnostics(source,user.id,onExpired,setNotice,state.activeConversationId);
  const logout=()=>{reminderList.stop();images.controller.stop();attachments.controller.stop();files.controller.stop();notes.controller.stop();notifications.controller.stop();controller.stop();calendar.controller.stop();timezone.stop();diagnostics.stop();telegram.stop();preferences.stop();onLogout();};
  const account=accountPresentation({...confirmedUser,nickname:preferences.nickname});
@@ -169,19 +171,17 @@ export function LiveExperience({install,source,user,onExpired,onLogout}:{install
   relatedMemoriesForActiveChat:[],upcomingRelatedEvent:null,settingsTab,addedActionIds:[],googleCalendarConnected:google?.status==='connected',
   calendar:{upcoming:{events:calendar.state.upcomingEvents,loading:calendar.state.upcomingLoading,error:calendar.state.upcomingError,onStartChange:calendar.controller.setUpcomingStart,onRetry:()=>void calendar.controller.loadUpcoming()},loading:calendar.state.loading,busy:calendar.state.busy,mutationPending:calendar.state.mutationPending,error:calendar.state.error,timezone:confirmedUser.timezone,
    onRetry:calendar.controller.retry,onRangeChange:calendar.controller.setRange,onYearChange:calendar.controller.setYear,onLoadEventForEdit:calendar.controller.loadForEdit},
-  googleCalendarAvailable:calendar.state.googleAvailable,googleCalendarBusy:calendar.state.googleBusy,
+  googleCalendarAvailable:features.googleCalendar,googleCalendarBusy:calendar.state.googleBusy,
+  googleConnectionsLoaded:calendar.state.connectionsLoaded,
   googleCalendarError:calendar.state.googleError,
-  googleCalendarNotice:[calendar.state.oauthNotice,googleView.notice].filter(Boolean).join(' · '),
-  googleCalendarOAuthNotice:calendar.state.oauthNotice??undefined,
+  googleCalendarNotice:googleView.notice,
+  googleCalendarOAuthNotice:googleOAuthNotice,
   googleConnections:calendar.state.connections,selectedGoogleConnectionId:calendar.state.selectedConnectionId,
   onSelectGoogleConnection:calendar.controller.selectConnection,onRefreshGoogleCalendar:()=>void calendar.controller.loadConnections(),
-  onConnectAnotherGoogleCalendar:()=>void calendar.controller.connect(true),
   gcalSyncState:googleView.state,autoSync:google?.sync_enabled??false,
-  googleCalendarEmail:google?.email??'',importedCalendars:google?.calendars.filter(c=>c.selected).map(c=>c.id)??[],
-  exportCalendar:google?.calendars.find(c=>c.export_destination)?.id??'',
+  googleCalendarEmail:google?.email??'',
   onConnectGoogleCalendar:()=>void calendar.controller.connect(),onDisconnectGoogleCalendar:()=>void calendar.controller.disconnect(),
   onSyncNowGoogleCalendar:()=>void calendar.controller.sync(),onToggleAutoSyncGoogleCalendar:()=>void calendar.controller.toggleAuto(),
-  onChangeImportedCalendars:ids=>void calendar.controller.imports(ids),onChangeExportCalendar:id=>void calendar.controller.destination(id),
   handleNewChat:newChat,handleSendMessage:sendMessage,handleCitationClick:focusMemory,handleChatActionClick:unavailable,
   handleAddOrUpdateReminder:unavailable,handleDeleteReminder:unavailable,handleToggleCompleteReminder:unavailable,
   handleTogglePauseReminder:unavailable,handleUnlinkReminder:unavailable,handleSimulateGoogleSync:unavailable,

@@ -5,13 +5,14 @@ import {tr} from '../i18n';
 export interface LoginScreenProps {
   pending: boolean;
   error: string | null;
+  notice?: string;
   onSubmit: (username: string, password: string) => Promise<void>;
   onGoogleSignIn?: () => Promise<void> | void;
   design?: boolean;
   embedded?: boolean;
 }
 
-export function LoginScreen({ pending, error, onSubmit, onGoogleSignIn, design = false, embedded = false }: LoginScreenProps) {
+export function LoginScreen({ pending, error, notice, onSubmit, onGoogleSignIn, design = false, embedded = false }: LoginScreenProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [googlePending, setGooglePending] = useState(false);
@@ -60,6 +61,7 @@ export function LoginScreen({ pending, error, onSubmit, onGoogleSignIn, design =
         {(!embedded||design)&&<p className="text-sm text-[var(--mroya-text-muted)]">
           {design ? tr('designPreview',{ns:'auth'}) : tr('personalSpacePrompt',{ns:'auth'})}
         </p>}
+        {notice&&<p role="status" className="text-sm text-[var(--mroya-text-muted)]">{notice}</p>}
 
         {/* Google Authentication Section */}
         <div className={embedded ? "pt-2" : "pt-1"}>

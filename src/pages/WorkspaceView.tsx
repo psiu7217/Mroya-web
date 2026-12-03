@@ -252,13 +252,13 @@ export function WorkspaceView({model}: {model:WorkspaceModel}) {
             showGoogleCalendar={runtime ? !!runtime.features?.googleCalendar : true}
             googleCalendarAvailable={model.googleCalendarAvailable}
             googleCalendarBusy={model.googleCalendarBusy}
+            googleConnectionsLoaded={model.googleConnectionsLoaded}
             googleCalendarOAuthNotice={model.googleCalendarOAuthNotice}
             googleCalendarError={model.googleCalendarError}
             googleConnections={model.googleConnections}
             selectedGoogleConnectionId={model.selectedGoogleConnectionId}
             onSelectGoogleConnection={model.onSelectGoogleConnection}
             onRefreshGoogleCalendar={model.onRefreshGoogleCalendar}
-            onConnectAnotherGoogleCalendar={model.onConnectAnotherGoogleCalendar}
             gcalSyncState={runtime&&!model.googleCalendarAvailable?undefined:model.gcalSyncState}
             autoSync={runtime&&!model.googleCalendarAvailable?undefined:model.autoSync}
             googleCalendarEmail={runtime&&!model.googleCalendarAvailable?undefined:model.googleCalendarEmail}

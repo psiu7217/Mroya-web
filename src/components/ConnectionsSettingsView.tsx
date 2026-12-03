@@ -140,7 +140,7 @@ const featureLabels = {
 type PlanFeatures = Partial<Record<keyof typeof featureLabels,boolean>>;
 
 export interface ConnectionsSettingsViewProps extends Pick<WorkspaceModel,
-  'connectionSamples'|'googleCalendarAvailable'|'googleCalendarBusy'|'googleCalendarOAuthNotice'|'googleCalendarError'|'googleConnections'|'selectedGoogleConnectionId'|'onSelectGoogleConnection'|'onRefreshGoogleCalendar'|'onConnectAnotherGoogleCalendar'|
+  'connectionSamples'|'googleCalendarAvailable'|'googleCalendarBusy'|'googleConnectionsLoaded'|'googleCalendarOAuthNotice'|'googleCalendarError'|'googleConnections'|'selectedGoogleConnectionId'|'onSelectGoogleConnection'|'onRefreshGoogleCalendar'|
   'gcalSyncState'|'autoSync'|'googleCalendarEmail'|'importedCalendars'|'exportCalendar'|
   'onConnectGoogleCalendar'|'onDisconnectGoogleCalendar'|'onSyncNowGoogleCalendar'|'onToggleAutoSyncGoogleCalendar'|'onSetGcalSyncState'|'onChangeImportedCalendars'|'onChangeExportCalendar'> {
   settingsNavigation?:SettingsNavigation;
@@ -181,8 +181,8 @@ export interface ConnectionsSettingsViewProps extends Pick<WorkspaceModel,
 export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = ({
   memoryTransfer,settingsNavigation,onLogout,
   calendarAnalysis,memoryReview,privacy,live=false,showGoogleCalendar=true,connectionSamples,timezoneSettings,notifications,notificationPreview,
-  googleCalendarAvailable=false,googleCalendarBusy=false,googleCalendarOAuthNotice,googleCalendarError,googleConnections=[],selectedGoogleConnectionId,
-  onSelectGoogleConnection,onRefreshGoogleCalendar,onConnectAnotherGoogleCalendar,
+  googleCalendarAvailable=false,googleCalendarBusy=false,googleConnectionsLoaded=false,googleCalendarOAuthNotice,googleCalendarError,googleConnections=[],selectedGoogleConnectionId,
+  onSelectGoogleConnection,onRefreshGoogleCalendar,
   gcalSyncState='disconnected',autoSync=false,googleCalendarEmail='',
   importedCalendars=[],exportCalendar='',onChangeImportedCalendars,onChangeExportCalendar,
   onConnectGoogleCalendar:handleConnectGcal,onDisconnectGoogleCalendar:handleDisconnectGcal,
@@ -451,7 +451,7 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                     if (syncHasError) {
                       const status = selectedConnection?.sync_status;
                       extraStatus = status === 'partial' ? 'googleSyncPartial'
-                        : status === 'needs_destination' ? 'googleSyncChooseExport'
+                        : status === 'needs_destination' ? 'googlePrimarySyncUnavailable'
                         : 'googleSyncActionRequired';
                     }
                     const calendars=live?(selectedConnection?.calendars??[]):(connectionSamples?.calendars??[]);
@@ -467,29 +467,38 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                       </div>}
                     </>;
 
-                    if(settingsNavigation&&page==='google') {
+                    if(live||settingsNavigation&&page==='google') {
                       const status = isConnected?'googleStatusConnected':isConnecting?'connecting':needsReconnect?'googleStatusReconnect':'googleStatusDisconnected';
+                      const checking=live&&!googleConnectionsLoaded&&!googleCalendarError&&!googleCalendarOAuthNotice;
                       return <section key={conn.id} aria-label={conn.name} className="space-y-3">
+                        {live&&<p className="px-1 text-sm text-[var(--mroya-text-muted)]">{settingsCopy('googlePrimaryHelp')}</p>}
                         <ul className={settingsCard}>
-                          <li className={settingsRow}>
+                          {checking&&<li className={settingsRow} role="status">{settingsCopy('calendarConnectionChecking')}</li>}
+                          {(!live||googleConnectionsLoaded)&&<li className={settingsRow}>
                             <SettingsItem icon={isConnected?CheckCircle2:CalendarIcon} title={settingsCopy(status)}
-                              detail={isConnected?settingsCopy(autoSync?'autoSyncEnabled':'autoSyncDisabled'):undefined}/>
-                          </li>
-                          {isConnected&&<li>
+                              detail={live?googleCalendarEmail:isConnected?settingsCopy(autoSync?'autoSyncEnabled':'autoSyncDisabled'):undefined}/>
+                          </li>}
+                          {!live&&isConnected&&settingsNavigation&&<li>
                             <button type="button" onClick={()=>settingsNavigation.open('calendar-selection')} className={settingsAction}>
                               <SettingsItem icon={SlidersHorizontal} title={settingsLabel('calendar-selection')}>
                                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--mroya-text-muted)]"/>
                               </SettingsItem>
                             </button>
                           </li>}
+                          {live&&isConnected&&<li className={settingsRow}>
+                            <SettingsItem icon={RefreshCw} title={settingsCopy('automaticSync')}>
+                              <SettingsSwitch label={settingsCopy('automaticSync')} checked={autoSync} disabled={googleCalendarBusy}
+                                onChange={()=>handleToggleAutoSync?.()}/>
+                            </SettingsItem>
+                          </li>}
                           {isConnected&&<li>
                             <button type="button" disabled={!canSync} onClick={handleSyncNow} className={settingsAction}>
                               <SettingsItem icon={RefreshCw} title={settingsCopy('syncNow')}/>
                             </button>
                           </li>}
-                          {!isConnected&&!isConnecting&&<li>
+                          {(!live||googleConnectionsLoaded)&&!isConnected&&!isConnecting&&<li>
                             <button type="button" disabled={googleCalendarBusy} onClick={handleConnectGcal} className={settingsAction}>
-                              <SettingsItem icon={Link2} title={settingsCopy(needsReconnect?'googleReconnectAction':'googleConnectAction')}/>
+                              <SettingsItem icon={Link2} title={settingsCopy(googleCalendarBusy?'connecting':needsReconnect?'googleReconnectAction':'googleConnectAction')}/>
                             </button>
                           </li>}
                           {(isConnected||needsReconnect)&&<li>
@@ -499,16 +508,16 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                           </li>}
                         </ul>
                         {extraStatus&&<p role="status" className="text-sm text-[var(--mroya-text-muted)]">{settingsCopy(extraStatus)}</p>}
-                        {(googleConnections.length>1||isConnected)&&<div className="flex flex-wrap items-center gap-3 px-1">
-                          {googleConnections.length>1&&<select aria-label={settingsCopy('googleAccount')} value={selectedGoogleConnectionId??''}
+                        {googleConnections.length>1&&<div className="px-1">
+                          <select aria-label={settingsCopy('googleAccount')} value={selectedGoogleConnectionId??''}
                             disabled={googleCalendarBusy} onChange={event=>onSelectGoogleConnection?.(event.target.value)}
                             className="max-w-full rounded-lg border border-[var(--mroya-divider)] bg-[var(--mroya-surface)] px-3 py-2 text-sm">
                             {googleConnections.map(account=><option key={account.id} value={account.id}>{account.email||settingsCopy('googleAccountName')}</option>)}
-                          </select>}
-                          {isConnected&&<button type="button" disabled={googleCalendarBusy} onClick={onConnectAnotherGoogleCalendar}
-                            className="py-2 text-sm font-semibold text-[var(--mroya-primary)] hover:underline disabled:opacity-50">{settingsCopy('connectGoogleAccount')}</button>}
+                          </select>
                         </div>}
                         {googleFeedback}
+                        {live&&isConnected&&settingsNavigation?.showPrivacy&&<SettingsRows pages={['privacy']} onOpen={settingsNavigation.open}
+                          details={{privacy:settingsCopy('googleChatPrivacyHelp')}}/>}
                         {isConnected&&<><CalendarAnalysisPanel analysis={calendarAnalysis}/>{memoryReview&&<MemoryReviewPanel review={memoryReview}/>}</>}
                       </section>;
                     }
@@ -626,29 +635,6 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                             </button>
                           )}
                         </div>
-
-                        {live && (googleConnections.length > 1 || isConnected) && (
-                          <div className="flex flex-wrap items-center gap-2">
-                            {googleConnections.length > 1 && (
-                              <select
-                                aria-label={tr('googleAccount', {ns:'connections'})}
-                                value={selectedGoogleConnectionId ?? ''}
-                                disabled={googleCalendarBusy}
-                                onChange={e => onSelectGoogleConnection?.(e.target.value)}
-                                className="min-w-0 max-w-full px-3 py-2 rounded-[8px] bg-[var(--mroya-surface)] border border-[var(--mroya-divider)] text-[13px] text-[var(--mroya-text)]"
-                              >
-                                {googleConnections.map(account => (
-                                  <option key={account.id} value={account.id}>{account.email || tr('googleAccountName', {ns:'connections'})}</option>
-                                ))}
-                              </select>
-                            )}
-                            {isConnected && (
-                              <button type="button" disabled={googleCalendarBusy} onClick={onConnectAnotherGoogleCalendar} className="text-[12px] font-semibold text-[var(--mroya-primary)] hover:underline disabled:opacity-60">
-                                {tr('connectGoogleAccount', {ns:'connections'})}
-                              </button>
-                            )}
-                          </div>
-                        )}
 
                         {googleCalendarOAuthNotice && <p role="status" className="text-[12px] text-[var(--mroya-text-muted)]">{googleCalendarOAuthNotice}</p>}
                         {googleCalendarError && (

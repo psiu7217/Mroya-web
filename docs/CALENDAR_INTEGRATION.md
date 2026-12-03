@@ -2,7 +2,7 @@
 
 Contract source: [Calendar API, Backend PR #28](https://github.com/psiu7217/Mroya-api/blob/e0fcc38738e83fdfb4a84ff69ff42dc4c8d773ac/docs/CALENDAR-API.md), checked against its Django views, serialization, recurrence expansion and Google configuration code. The frontend depends on this API being installed; it does not install or modify Backend.
 
-`calendar_rest` enables Calendar CRUD; `calendar_rest` plus `connections_rest` enables the shared Google card. Missing/false capabilities keep the existing Coming soon state and issue no calendar requests. There is no Google-specific configured capability: an unconfigured consent service reports its Backend error when Connect is attempted. Google sign-in for Mroya and Calendar consent are independent.
+`calendar_rest` enables Calendar CRUD. `calendar_rest` plus `connections_rest` enables access to Google Calendar settings. The authenticated connection endpoint decides account access. For ordinary accounts this requires the public-access setting in [API PR #162](https://github.com/psiu7217/Mroya-api/pull/162). A `feature_unavailable` response hides the Google connection entry for the session. Google sign-in for Mroya and Calendar consent are independent.
 
 All traffic uses the existing `MroyaApi`/live source, same-origin `/api/v1/`, Django session and CSRF. DTO/read validation is in `src/api/calendar.ts`; presentation and recurrence conversion in `src/hooks/calendarAdapters.ts`; one account-scoped controller/hook in `src/hooks/useLiveCalendar.ts`. Both existing views get the same confirmed Google connection. Design keeps its separate offline simulation.
 
@@ -18,22 +18,21 @@ All traffic uses the existing `MroyaApi`/live source, same-origin `/api/v1/`, Dj
 
 ## Google state
 
-GET `calendar/google/connections/` is authoritative. The account selector and calendar controls use local UUIDs returned there. POST `google/start/` returns a validated Google HTTPS authorization URL; the browser navigates to consent. After authenticated return, `calendar_google` is removed from history and treated only as a notice, then connections are fetched. A `connected` hint never fabricates a connection or sync result.
+GET `calendar/google/connections/` is authoritative. POST `google/start/` returns a validated Google HTTPS authorization URL. Reconnect supplies the server-issued connection UUID. The browser removes the `calendar_google` return hint and displays success after GET confirms a connected account with a selected, available primary calendar. The success notice tells Android users to switch back to Mroya, which refreshes the connection on resume.
 
-PATCH `google/connections/{UUID}/` sends `selected_calendar_ids`, `export_calendar_id` or `sync_enabled`. Backend starts initial/catch-up work. POST `.../sync/` requests one cycle without enabling automatic sync. DELETE disconnects the chosen account without deleting local events. Every action is followed by GET; periodic visible-page and focus refreshes show progress. Requests are aborted and late account-scoped results ignored on logout/unmount. No Google credentials or operation state are persisted in browser storage.
+API PR #162 assigns the primary calendar and issues the `calendar.events.owned` OAuth scope. Web shows the existing connections so owners can reconnect or revoke each one. PATCH `google/connections/{UUID}/` sends `sync_enabled`. POST `.../sync/` requests one cycle without enabling automatic sync. DELETE disconnects the chosen account and reports whether Google confirmed revocation. These actions are followed by GET. Periodic visible-page and focus refreshes show progress. Requests are aborted and late account-scoped results ignored on logout or unmount.
+
+The Privacy page reads and writes calendar chat consent through `GET/PATCH me/privacy/`. The `google-data-ai-v2` notice explains the OpenRouter to Fireworks route in English and Russian. PATCH includes the version shown to the user. If it changed, Web refreshes the notice and waits for another choice. Users can withdraw existing consent while calendar chat is unavailable.
 
 Pending/initial/running, partial failures, per-calendar errors, conflicts, reconnect and retry deadlines are presented from confirmed responses. OFF's `paused` status is not mistaken for failure. Turning OFF remains available during work/errors. Conflict has no fake resolution action. Last synced is the backend timestamp, not a browser success timer. The API exposes job totals but no per-event status or import/export counts; the frontend does not turn those into invented success badges/counts.
 
-## First live check (owner)
+## Staging acceptance
 
-1. Ensure Backend PR #28, its migrations, worker and Google consent settings are deployed, with the fixed callback configured. This frontend PR does not deploy them. Confirm capabilities advertise calendar REST/connections.
-2. Sign in to Mroya. Open Calendar; create a disposable event with a full date and HH:MM (or All day). Reload to confirm persistence. Test a weekly series and edit/delete the entire series, not an occurrence.
-3. Open Connections → Google Calendar → Connect. Complete Google consent. After returning, check that the URL hint disappears and the card is confirmed by GET. Initial sync runs once with Auto OFF.
-4. Select actual import calendars and a writable export destination. The destination remains included in import selection by Backend. Check Calendar and Connections show the same account/state.
-5. Press Sync now while OFF: expect pending → backend-confirmed result, with Auto still OFF. Enable ON and observe catch-up. Disable OFF during work and confirm it stays OFF after subsequent GETs.
-6. Revisit/focus the page to see completion/partial errors. Confirm last-synced changes only when Backend reports it. Disconnect and verify Mroya events remain.
-
-No real OAuth consent, user-data mutation or provider calls were performed by automated tests. Full end-to-end Google verification requires the owner's account and deployed Backend. Existing Studio layout/theme/components are retained; the full-date field, account selection and confirmation/error wiring are the required functional changes.
+1. Use the staging API and worker from [API PR #162](https://github.com/psiu7217/Mroya-api/pull/162), public calendar access, calendar chat, and a Google OAuth test account. Sign in as an ordinary user.
+2. Open Settings → Connections → Google Calendar, complete consent, and verify that the callback returns to the Google Calendar settings with a server-confirmed result. Switch back to Android and confirm the connection refreshes.
+3. Use a fictional event to verify creation or rescheduling in both directions. Check Sync now and the automatic sync switch in the same screen.
+4. Open Privacy, enable calendar chat, and ask about the fictional event. Withdraw the consent and check that calendar chat stops using Google events while sync continues. Verify the notices in Russian and English.
+5. Disconnect the test connection and check the API’s revocation status.
 
 
 ## Calendar UX and Upcoming commitments

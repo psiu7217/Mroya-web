@@ -28,7 +28,15 @@ export function usePrivacySettings(source:WorkspaceSource,ownerId:number,visible
  return {state,busy,error,message,refresh,
   consent:enabled=>void run(async signal=>{
    if(!source.savePrivacyConsent||!state)throw new Error('Unavailable');
-   return source.savePrivacyConsent(enabled,state.notice_version,signal);
+   if(enabled&&!state.provider_approved)return;
+   try{return await source.savePrivacyConsent(enabled,state.notice_version,signal);}
+   catch(error){
+    if(!(error instanceof ApiError)||error.code!=='privacy_notice_changed'||!source.privacySettings||signal.aborted)throw error;
+    setState(null);
+    const updated=await source.privacySettings(signal);
+    if(!signal.aborted)setMessage(tr('privacyNoticeChanged',{ns:'connections'}));
+    return updated;
+   }
   }),
   request:kind=>void run(async signal=>{
    if(!source.requestPrivacy||!source.privacySettings)throw new Error('Unavailable');

@@ -147,6 +147,7 @@ export interface WorkspaceModel {
     calendar?:CalendarPresentation;
     googleCalendarAvailable?:boolean;
     googleCalendarBusy?:boolean;
+    googleConnectionsLoaded?:boolean;
     googleCalendarNotice?:string;
     googleCalendarOAuthNotice?:string;
     googleCalendarError?:string|null;
@@ -154,7 +155,6 @@ export interface WorkspaceModel {
     selectedGoogleConnectionId?:string|null;
     onSelectGoogleConnection?:(id:string)=>void;
     onRefreshGoogleCalendar?:()=>void;
-    onConnectAnotherGoogleCalendar?:()=>void;
     googleCalendarConnected: boolean;
     gcalSyncState?: import("./mroya").GoogleSyncState;
     autoSync?: boolean;

@@ -76,14 +76,60 @@ test('whole-series edit loads canonical DTSTART and uses series UUID/version; st
 
 test('OAuth return only removes the hint; GET confirms state, ON/OFF waits for GET and manual sync never enables auto',async()=>{
  const histories:any[]=[];const message=consumeCalendarOAuthReturn({href:'https://app.heymroya.com/?calendar_google=connected&tab=calendar#details'},{state:{keep:true},replaceState:(...args)=>histories.push(args)});
- assert.equal(message,'Checking your Google Calendar connection…');assert.equal(histories[0][2],'/?tab=calendar#details');
+ assert.equal(message,'calendarConnectionChecking');assert.equal(histories[0][2],'/?tab=calendar#details');
  let confirmed=structuredClone(connection);const pending=gate(),configs:any[]=[];let waits=false;
  const controller=new LiveCalendarController(source({googleCalendarConnections:async()=>{if(waits)await pending.promise;return [confirmed];},configureCalendarGoogle:async(uuid,changes)=>{configs.push(changes);confirmed={...confirmed,sync_enabled:changes.sync_enabled??confirmed.sync_enabled};return confirmed;},syncCalendarGoogle:async()=>{confirmed={...confirmed,sync_requested:true,sync_status:'pending'};}}),'UTC',()=>{});
  controller.start(true,true);controller.oauthReturn(message);assert.equal(controller.snapshot().connections.length,0);await controller.loadConnections();
- waits=true;const enabling=controller.toggleAuto();await Promise.resolve();assert.equal(controller.connection?.sync_enabled,false);pending.resolve();await enabling;assert.equal(controller.connection?.sync_enabled,true);
+ assert.equal(controller.snapshot().oauthNotice,'calendarConnectionConfirmed');
+ waits=true;const enabling=controller.toggleAuto();await Promise.resolve();assert.equal(controller.connection?.sync_enabled,false);
+ assert.equal(controller.snapshot().googleBusy,true);
+ const repeated=controller.toggleAuto();
+ pending.resolve();await Promise.all([enabling,repeated]);assert.equal(controller.connection?.sync_enabled,true);
  waits=false;await controller.toggleAuto();assert.equal(controller.connection?.sync_enabled,false);await controller.sync();assert.equal(controller.connection?.sync_enabled,false);assert.equal(googleSyncPresentation(controller.connection).state,'syncing');
  assert.equal(googleSyncPresentation({...connection,sync_status:'paused'}).state,'connected_auto_off');
  assert.deepEqual(configs,[{sync_enabled:true},{sync_enabled:false}]);controller.stop();
+});
+
+test('OAuth return does not confirm a missing primary connection and reconnect uses the server UUID',async()=>{
+ let confirmed:GoogleConnectionDto[]=[];
+ const starts:(string|undefined)[]=[];
+ const controller=new LiveCalendarController(source({
+  googleCalendarConnections:async()=>confirmed,
+  startCalendarGoogle:async id=>{starts.push(id);return 'https://accounts.google.com/o/oauth2/v2/auth';},
+ }),'UTC',()=>{},()=>{});
+ controller.start(true,true);
+ controller.oauthReturn('calendarConnectionChecking');
+ await controller.connect();
+ assert.deepEqual(starts,[]);
+ await controller.loadConnections();
+ assert.equal(controller.snapshot().oauthNotice,'calendarConnectionUnconfirmed');
+ confirmed=[{...connection,status:'reconnect'}];
+ await controller.loadConnections();
+ await controller.connect();
+ assert.deepEqual(starts,[connectionId]);
+ confirmed=[connection];
+ controller.oauthReturn('calendarConnectionChecking');
+ await controller.loadConnections();
+ assert.equal(controller.snapshot().oauthNotice,'calendarConnectionConfirmed');
+ await controller.connect();
+ assert.deepEqual(starts,[connectionId]);
+ controller.stop();
+});
+
+test('a calendar access denial from a restricted server disables connection actions',async()=>{
+ let reads=0;
+ const controller=new LiveCalendarController(source({
+  googleCalendarConnections:async()=>{reads++;throw new ApiError(403,'feature_unavailable','Unavailable');},
+  startCalendarGoogle:async()=>assert.fail('Denied account started OAuth'),
+ }),'UTC',()=>{});
+ controller.start(true,true);
+ await controller.loadConnections();
+ await controller.loadConnections();
+ await controller.connect();
+ assert.equal(reads,1);
+ assert.equal(controller.snapshot().googleAccessDenied,true);
+ assert.equal(controller.snapshot().connectionsLoaded,false);
+ controller.stop();
 });
 
 test('partial/conflict/reconnect states are truthful, disabled capabilities do no IO, logout discards late reads',async()=>{

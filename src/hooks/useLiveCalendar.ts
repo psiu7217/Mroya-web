@@ -2,23 +2,21 @@ import {dateInTimezone,upcomingCalendarEvents} from '../utils/upcomingCalendar.t
 import {calendarKey} from '../utils/calendarDates.ts';
 import {useEffect,useMemo,useRef,useSyncExternalStore} from 'react';
 import {ApiError} from '../api/errors.ts';
-import {tr} from '../i18n/index.ts';
 import type {WorkspaceSource} from '../types/source.ts';
 import type {CalendarEventDto,GoogleConnectionDto,GoogleConfiguration} from '../types/calendarApi.ts';
 import type {CalendarEvent} from '../types/mroya.ts';
 import {calendarPresentation,calendarWrite,googleSyncPresentation} from './calendarAdapters.ts';
-export type CalendarState={upcomingEvents:CalendarEvent[];upcomingLoading:boolean;upcomingError:string|null;available:boolean;googleAvailable:boolean;events:CalendarEvent[];connections:GoogleConnectionDto[];selectedConnectionId:string|null;loading:boolean;busy:boolean;mutationPending:boolean;error:string|null;googleError:string|null;googleBusy:boolean;oauthNotice:string|null};
+export type CalendarState={upcomingEvents:CalendarEvent[];upcomingLoading:boolean;upcomingError:string|null;available:boolean;googleAvailable:boolean;events:CalendarEvent[];connections:GoogleConnectionDto[];connectionsLoaded:boolean;googleAccessDenied:boolean;selectedConnectionId:string|null;loading:boolean;busy:boolean;mutationPending:boolean;error:string|null;googleError:string|null;googleBusy:boolean;oauthNotice:string|null};
 type Operation={method:'POST'|'PATCH'|'DELETE';id:string|null;body:Record<string,unknown>};
+const oauthNotices:Record<string,string>={connected:'calendarConnectionChecking',cancelled:'calendarConnectionCancelled',expired:'calendarConnectionExpired',error:'calendarConnectionFailed'};
 export function consumeCalendarOAuthReturn(location:Pick<Location,'href'>,history:Pick<History,'state'|'replaceState'>):string|null{
  const url=new URL(location.href),hint=url.searchParams.get('calendar_google');
  if(hint===null)return null;
  url.searchParams.delete('calendar_google');history.replaceState(history.state,'',url.pathname+url.search+url.hash);
- const keys:Record<string,string>={cancelled:'calendarConnectionCancelled',expired:'calendarConnectionExpired',error:'calendarConnectionFailed'};
- const key=Object.hasOwn(keys,hint)?keys[hint]:'calendarConnectionChecking';
- return tr(key,{ns:'connections'});
+ return Object.hasOwn(oauthNotices,hint)?oauthNotices[hint]:null;
 }
 export class LiveCalendarController {
- private current:CalendarState={upcomingEvents:[],upcomingLoading:false,upcomingError:null,available:false,googleAvailable:false,events:[],connections:[],selectedConnectionId:null,loading:false,busy:false,mutationPending:false,error:null,googleError:null,googleBusy:false,oauthNotice:null};
+ private current:CalendarState={upcomingEvents:[],upcomingLoading:false,upcomingError:null,available:false,googleAvailable:false,events:[],connections:[],connectionsLoaded:false,googleAccessDenied:false,selectedConnectionId:null,loading:false,busy:false,mutationPending:false,error:null,googleError:null,googleBusy:false,oauthNotice:null};
  private listeners=new Set<()=>void>();private active=false;private generation=0;
  private reads=new Set<AbortController>();private eventRead:AbortController|null=null;private googleRead:AbortController|null=null;
  private operation:Operation|null=null;private writing=false;private googleWriting=false;
@@ -35,7 +33,7 @@ export class LiveCalendarController {
  subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};
  private emit(patch:Partial<CalendarState>){if(!this.active)return;this.current={...this.current,...patch};this.listeners.forEach(fn=>fn());}
  start=(available:boolean,googleAvailable:boolean)=>{this.active=true;this.emit({available,googleAvailable});};
- stop=()=>{this.active=false;this.generation++;for(const request of this.reads)request.abort();this.reads.clear();this.operation=null;this.writing=false;this.googleWriting=false;this.eventRead=null;this.googleRead=null;this.upcomingRead=null;this.upcomingStart='';this.annual.clear();this.annualReads.clear();this.upcomingReady=false;this.current={...this.current,upcomingEvents:[],upcomingLoading:false,upcomingError:null,events:[],connections:[],selectedConnectionId:null,busy:false,mutationPending:false,googleBusy:false,loading:false};};
+ stop=()=>{this.active=false;this.generation++;for(const request of this.reads)request.abort();this.reads.clear();this.operation=null;this.writing=false;this.googleWriting=false;this.eventRead=null;this.googleRead=null;this.upcomingRead=null;this.upcomingStart='';this.annual.clear();this.annualReads.clear();this.upcomingReady=false;this.current={...this.current,upcomingEvents:[],upcomingLoading:false,upcomingError:null,events:[],connections:[],connectionsLoaded:false,googleAccessDenied:false,selectedConnectionId:null,busy:false,mutationPending:false,googleBusy:false,loading:false};};
  private cancelUpcoming(){this.upcomingRead?.abort();this.upcomingRead=null;}
  private cancelAnnualReads(){
   for(const {request} of this.annualReads.values())request.abort();
@@ -150,15 +148,33 @@ export class LiveCalendarController {
   }finally{this.reads.delete(abort);if(this.upcomingRead===abort){this.upcomingRead=null;this.emit({upcomingLoading:false});}}
  };
  loadConnections=async()=>{
-  if(!this.active||!this.current.googleAvailable||!this.source.googleCalendarConnections||this.googleWriting)return;
+  if(!this.googleWriting)await this.readConnections();
+ };
+ private async readConnections(){
+  if(!this.active||!this.current.googleAvailable||this.current.googleAccessDenied||!this.source.googleCalendarConnections)return;
   this.googleRead?.abort();const abort=this.request(),generation=this.generation;this.googleRead=abort;
   try{const connections=await this.source.googleCalendarConnections(abort.signal);
    if(!this.active||abort.signal.aborted||generation!==this.generation)return;
-   const selectedConnectionId=connections.some(c=>c.id===this.current.selectedConnectionId)?this.current.selectedConnectionId:connections.find(c=>c.status==='connected')?.id??connections[0]?.id??null;
-   this.emit({connections,selectedConnectionId,googleError:null});
-  }catch(error){if(this.active&&!abort.signal.aborted&&generation===this.generation)this.fail(error,true);}
+   const activeConnections=connections.filter(c=>c.status!=='disconnected');
+   const selectedConnectionId=activeConnections.some(c=>c.id===this.current.selectedConnectionId)?this.current.selectedConnectionId:activeConnections.find(c=>c.status==='connected')?.id??activeConnections[0]?.id??null;
+   let {oauthNotice}=this.current;
+   if(oauthNotice==='calendarConnectionChecking'||oauthNotice==='calendarConnectionUnconfirmed'||oauthNotice==='calendarConnectionConfirmed'){
+    const confirmed=activeConnections.some(c=>c.status==='connected'&&c.calendars.some(calendar=>calendar.is_primary&&calendar.selected&&calendar.available));
+    oauthNotice=confirmed?'calendarConnectionConfirmed':'calendarConnectionUnconfirmed';
+   }
+   this.emit({connections:activeConnections,connectionsLoaded:true,selectedConnectionId,googleError:null,oauthNotice});
+  }catch(error){
+   if(this.active&&!abort.signal.aborted&&generation===this.generation){
+    if(error instanceof ApiError&&error.code==='feature_unavailable'){
+     this.emit({googleAccessDenied:true,connections:[],connectionsLoaded:false,selectedConnectionId:null});
+    }else{
+     if(this.current.oauthNotice==='calendarConnectionChecking')this.emit({oauthNotice:'calendarConnectionUnconfirmed'});
+     this.fail(error,true);
+    }
+   }
+  }
   finally{this.reads.delete(abort);if(this.googleRead===abort)this.googleRead=null;}
- };
+ }
  selectConnection=(id:string)=>{if(this.googleWriting||!this.current.connections.some(c=>c.id===id))return;this.emit({selectedConnectionId:id,googleError:null});};
  get connection(){return this.current.connections.find(c=>c.id===this.current.selectedConnectionId);}
  oauthReturn=(message:string|null)=>{if(message)this.emit({oauthNotice:message});};
@@ -200,34 +216,39 @@ export class LiveCalendarController {
   }finally{this.reads.delete(abort);if(generation===this.generation){this.writing=false;this.emit({busy:false});}}
  };
  retry=async()=>{if(this.operation)return this.execute();await this.loadEvents();return false;};
- connect=(another=false)=>this.googleWrite('connect',undefined,another);
+ connect=()=>this.googleWrite('connect');
  disconnect=()=>this.googleWrite('disconnect');
  sync=()=>this.googleWrite('sync');
  toggleAuto=()=>this.googleWrite('configure',{sync_enabled:!this.connection?.sync_enabled});
- imports=(ids:string[])=>this.googleWrite('configure',{selected_calendar_ids:ids});
- destination=(id:string)=>this.googleWrite('configure',{export_calendar_id:id||null});
- private async googleWrite(action:'connect'|'disconnect'|'sync'|'configure',changes?:GoogleConfiguration,another=false){
-  if(!this.active||!this.current.googleAvailable||this.googleWriting)return;
+ private async googleWrite(action:'connect'|'disconnect'|'sync'|'configure',changes?:GoogleConfiguration){
+  if(!this.active||!this.current.googleAvailable||!this.current.connectionsLoaded||this.googleWriting)return;
   const connection=this.connection,state=googleSyncPresentation(connection).state;
+  if(action==='connect'&&connection?.status==='connected')return;
   if(action!=='connect'&&(!connection||connection.status==='disconnected'))return;
   if(action==='sync'&&['conflict','reconnect_required','connecting','initial_syncing','syncing'].includes(state))return;
   // OFF remains available during pending/error/conflict; it cancels backend work rather than resolving it.
-  this.googleWriting=true;this.googleRead?.abort();const abort=this.request(),generation=this.generation;this.emit({googleBusy:true,googleError:null});
+  this.googleWriting=true;this.googleRead?.abort();const abort=this.request(),generation=this.generation;
+  this.emit({googleBusy:true,googleError:null,...(action==='connect'||action==='disconnect'?{oauthNotice:null}:{})});
   try{
    if(action==='connect'){
     if(!this.source.startCalendarGoogle)throw new Error('Google Calendar is unavailable.');
-    const url=await this.source.startCalendarGoogle(!another&&connection?.status==='reconnect'?connection.id:undefined,abort.signal);
+    const url=await this.source.startCalendarGoogle(connection?.status==='reconnect'?connection.id:undefined,abort.signal);
     if(this.active&&!abort.signal.aborted&&generation===this.generation)this.navigate(url);
    }else if(action==='disconnect'){
     const receipt=await this.source.disconnectCalendarGoogle!(connection!.id,abort.signal);
     if(this.active&&!abort.signal.aborted&&generation===this.generation)
-     this.emit({oauthNotice:tr(receipt?.revoked?'googleRevoked':receipt?.revocationPending?'googleRevocationPending':'googleRevocationUnconfirmed',{ns:'connections'})});
+     this.emit({oauthNotice:receipt?.revoked?'googleRevoked':receipt?.revocationPending?'googleRevocationPending':'googleRevocationUnconfirmed'});
    }else if(action==='sync')await this.source.syncCalendarGoogle!(connection!.id,abort.signal);
    else await this.source.configureCalendarGoogle!(connection!.id,changes!,abort.signal);
   }catch(error){if(this.active&&!abort.signal.aborted&&generation===this.generation)this.fail(error,true);}
   finally{
    this.reads.delete(abort);
-   if(this.active&&generation===this.generation){this.googleWriting=false;this.emit({googleBusy:false});if(action!=='connect'){const error=this.current.googleError;await this.loadConnections();if(error)this.emit({googleError:error});}}
+   const error=this.current.googleError;
+   if(this.active&&generation===this.generation&&action!=='connect')await this.readConnections();
+   if(this.active&&generation===this.generation){
+    this.googleWriting=false;
+    this.emit({googleBusy:false,...(error?{googleError:error}:{})});
+   }
   }
  }
 }
@@ -237,7 +258,7 @@ export function useLiveCalendar(source:WorkspaceSource,userId:number,timezone:st
  const state=useSyncExternalStore(controller.subscribe,controller.snapshot,controller.snapshot);
  useEffect(()=>{controller.setTimezone(timezone);},[controller,timezone]);
  useEffect(()=>{controller.start(available,googleAvailable);return controller.stop;},[controller,available,googleAvailable]);
- useEffect(()=>{if(typeof window!=='undefined')controller.oauthReturn(consumeCalendarOAuthReturn(window.location,window.history));void controller.loadConnections();},[controller,googleAvailable]);
+ useEffect(()=>{if(typeof window!=='undefined')controller.oauthReturn(consumeCalendarOAuthReturn(window.location,window.history));},[controller]);
  useEffect(()=>{
   if(!visible)return;
   const refresh=()=>{if(document.visibilityState==='visible'){void controller.loadConnections();void controller.loadEvents();}};

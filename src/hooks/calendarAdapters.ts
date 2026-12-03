@@ -73,7 +73,7 @@ export function googleSyncPresentation(connection?:GoogleConnectionDto):{state:G
   const issueCount=Math.max(connection.jobs.error,codes.length);
   const notice=[
    connection.sync_status==='partial'?tr('googleSyncPartial',{ns:'connections'}):undefined,
-   connection.sync_status==='needs_destination'?tr('googleSyncChooseExport',{ns:'connections'}):undefined,
+   connection.sync_status==='needs_destination'?tr('googlePrimarySyncUnavailable',{ns:'connections'}):undefined,
    issueCount?tr('googleSyncAttention',{ns:'connections',count:issueCount}):undefined,
    connection.next_retry_at?tr('googleSyncRetryAt',{ns:'connections',date:formatDate(connection.next_retry_at,{dateStyle:'short',timeStyle:'short'})}):undefined,
   ].filter(Boolean).join(' ');

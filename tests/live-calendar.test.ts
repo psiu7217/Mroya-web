@@ -95,3 +95,30 @@ test('partial/conflict/reconnect states are truthful, disabled capabilities do n
  controller.start(false,false);await controller.loadEvents();await controller.loadConnections();assert.equal(reads,0);
  controller.start(true,true);const reading=controller.loadConnections();controller.stop();pending.resolve();await reading;assert.equal(controller.snapshot().connections.length,0);assert.equal(controller.snapshot().events.length,0);
 });
+
+test('calendar sync confirms the notice when turned on and blocks manual sync while off',async()=>{
+ const version='google-calendar-sync-v1';
+ let confirmed:GoogleConnectionDto={...connection,sync_notice_version:version,sync_status:'paused'};
+ const changes:unknown[]=[];
+ let manualRuns=0;
+ const controller=new LiveCalendarController(source({
+  googleCalendarConnections:async()=>[confirmed],
+  configureCalendarGoogle:async(_,change)=>{
+   changes.push(change);
+   confirmed={...confirmed,sync_enabled:change.sync_enabled??confirmed.sync_enabled};
+   return confirmed;
+  },
+  syncCalendarGoogle:async()=>{manualRuns++;},
+ }),'UTC',()=>{});
+ controller.start(true,true);
+ try {
+  await controller.loadConnections();
+  await controller.sync();
+  assert.equal(manualRuns,0);
+  await controller.toggleAuto();
+  await controller.sync();
+  assert.equal(manualRuns,1);
+  await controller.toggleAuto();
+  assert.deepEqual(changes,[{sync_enabled:true,sync_notice_version:version},{sync_enabled:false}]);
+ } finally {controller.stop();}
+});

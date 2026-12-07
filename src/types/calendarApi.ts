@@ -17,8 +17,9 @@ export interface GoogleCalendarDto {
 }
 export interface GoogleConnectionDto {
  id:string;provider:'google';email:string;status:'connected'|'reconnect'|'disconnected';sync_enabled:boolean;sync_requested:boolean;
+ sync_notice_version?:string;
  sync_status:'not_started'|'pending'|'running'|'succeeded'|'partial'|'needs_destination'|'paused';error_code:string;
  initial_synced_at:string|null;last_synced_at:string|null;next_retry_at:string|null;retry_attempts:number;
  jobs:Record<'pending'|'retry'|'synced'|'error'|'conflict',number>;calendars:GoogleCalendarDto[];
 }
-export type GoogleConfiguration={selected_calendar_ids?:string[];export_calendar_id?:string|null;sync_enabled?:boolean};
+export type GoogleConfiguration={selected_calendar_ids?:string[];export_calendar_id?:string|null;sync_enabled?:boolean;sync_notice_version?:string};

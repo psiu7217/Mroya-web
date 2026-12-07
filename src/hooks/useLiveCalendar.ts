@@ -203,14 +203,21 @@ export class LiveCalendarController {
  connect=(another=false)=>this.googleWrite('connect',undefined,another);
  disconnect=()=>this.googleWrite('disconnect');
  sync=()=>this.googleWrite('sync');
- toggleAuto=()=>this.googleWrite('configure',{sync_enabled:!this.connection?.sync_enabled});
+ toggleAuto=()=>{
+  const connection=this.connection;
+  if(!connection)return;
+  const sync_enabled=!connection.sync_enabled;
+  const sync_notice_version=sync_enabled?connection.sync_notice_version:undefined;
+  return this.googleWrite('configure',sync_notice_version?{sync_enabled,sync_notice_version}:{sync_enabled});
+ };
  imports=(ids:string[])=>this.googleWrite('configure',{selected_calendar_ids:ids});
  destination=(id:string)=>this.googleWrite('configure',{export_calendar_id:id||null});
  private async googleWrite(action:'connect'|'disconnect'|'sync'|'configure',changes?:GoogleConfiguration,another=false){
   if(!this.active||!this.current.googleAvailable||this.googleWriting)return;
   const connection=this.connection,state=googleSyncPresentation(connection).state;
   if(action!=='connect'&&(!connection||connection.status==='disconnected'))return;
-  if(action==='sync'&&['conflict','reconnect_required','connecting','initial_syncing','syncing'].includes(state))return;
+  if(action==='sync'&&((connection?.sync_notice_version&&!connection.sync_enabled)
+   ||['conflict','reconnect_required','connecting','initial_syncing','syncing'].includes(state)))return;
   // OFF remains available during pending/error/conflict; it cancels backend work rather than resolving it.
   this.googleWriting=true;this.googleRead?.abort();const abort=this.request(),generation=this.generation;this.emit({googleBusy:true,googleError:null});
   try{

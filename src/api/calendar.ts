@@ -34,6 +34,7 @@ export function readCalendarOperation(v:unknown,deleting=false):CalendarOperatio
 export function readGoogleConnection(v:unknown):GoogleConnectionDto{
  if(!object(v)||!calendarUuid(v.id)||v.provider!=='google'||typeof v.email!=='string'||!['connected','reconnect','disconnected'].includes(v.status)
   ||typeof v.sync_enabled!=='boolean'||typeof v.sync_requested!=='boolean'||!['not_started','pending','running','succeeded','partial','needs_destination','paused'].includes(v.sync_status)
+  ||v.sync_notice_version!==undefined&&(typeof v.sync_notice_version!=='string'||!v.sync_notice_version)
   ||typeof v.error_code!=='string'||![v.initial_synced_at,v.last_synced_at,v.next_retry_at].every(t=>t===null||typeof t==='string'&&Number.isFinite(Date.parse(t)))
   ||!Number.isInteger(v.retry_attempts)||!object(v.jobs)||!['pending','retry','synced','error','conflict'].every(key=>Number.isSafeInteger(v.jobs[key])&&v.jobs[key]>=0)||!Array.isArray(v.calendars))return invalid();
  for(const c of v.calendars)if(!object(c)||!calendarUuid(c.id)||typeof c.name!=='string'||!['selected','available','read_only','is_primary','export_destination'].every(key=>typeof c[key]==='boolean')

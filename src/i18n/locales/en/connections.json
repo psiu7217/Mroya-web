@@ -106,6 +106,8 @@
   "eventsExported": "events exported",
   "chooseExportCalendar": "Choose export calendar",
   "automaticSync": "Automatic sync",
+  "googleSyncWithChat": "Sync the calendar and use events in chat",
+  "googleSyncWithChatDescription": "Mroya imports events from Google Calendar. To answer questions in chat, Mroya may send relevant event details to OpenRouter and its AI providers. Switching this off stops synchronization. Events already imported into Mroya remain available.",
   "openTelegram": "Open Telegram",
   "telegramPopupBlocked": "Telegram could not open automatically. Your browser may have blocked the tab. Use Open Telegram to continue.",
   "designSimulation": "Simulation · Design review control",

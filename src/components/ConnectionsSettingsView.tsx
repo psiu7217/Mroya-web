@@ -118,8 +118,8 @@ function SettingsRows({pages,onOpen,details,email}:{pages:SettingsPage[];onOpen:
   </ul>;
 }
 
-function SettingsSwitch({label,checked,disabled,onChange}:{label:string;checked:boolean;disabled?:boolean;onChange:(next:boolean)=>void}) {
-  return <button type="button" role="switch" aria-label={label} aria-checked={checked} disabled={disabled}
+function SettingsSwitch({label,checked,disabled,onChange,describedBy}:{label:string;checked:boolean;disabled?:boolean;onChange:(next:boolean)=>void;describedBy?:string}) {
+  return <button type="button" role="switch" aria-label={label} aria-checked={checked} aria-describedby={describedBy} disabled={disabled}
     onClick={()=>onChange(!checked)}
     className="group relative h-7 w-12 shrink-0 rounded-full border border-[var(--mroya-input-outline)] aria-checked:border-[var(--mroya-primary)] aria-checked:bg-[var(--mroya-primary)] disabled:opacity-45">
     <span aria-hidden="true" className="absolute top-1/2 left-1 size-4 -translate-y-1/2 rounded-full bg-[var(--mroya-input-outline)] transition-transform group-aria-checked:translate-x-5 group-aria-checked:bg-[var(--mroya-on-primary)]"/>
@@ -435,6 +435,8 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                   // Shared Google Calendar card: demo props or confirmed backend data.
                   if (isGoogleCalendar) {
                     const selectedConnection = googleConnections.find(account => account.id === selectedGoogleConnectionId);
+                    const syncConsent = Boolean(selectedConnection?.sync_notice_version);
+                    const syncLabel = settingsCopy(syncConsent?'googleSyncWithChat':'automaticSync');
                     const needsReconnect = gcalSyncState === 'reconnect_required';
                     const isConnecting = gcalSyncState === 'connecting';
                     const isSyncing = gcalSyncState === 'initial_syncing' || gcalSyncState === 'syncing';
@@ -443,7 +445,7 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                       : !['disconnected', 'connecting', 'reconnect_required'].includes(gcalSyncState);
                     const idle = ['connected_auto_off', 'connected_auto_on'].includes(gcalSyncState);
                     const syncHasError = gcalSyncState === 'sync_error';
-                    const canSync = isConnected && !googleCalendarBusy && (idle || syncHasError);
+                    const canSync = isConnected && !googleCalendarBusy && (idle || syncHasError) && (!syncConsent || autoSync);
                     const canConfigure = isConnected && !googleCalendarBusy && (idle || (live && syncHasError));
                     let extraStatus: string | null = null;
                     if (isSyncing) extraStatus = 'googleSyncPending';
@@ -475,6 +477,17 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                             <SettingsItem icon={isConnected?CheckCircle2:CalendarIcon} title={settingsCopy(status)}
                               detail={isConnected?settingsCopy(autoSync?'autoSyncEnabled':'autoSyncDisabled'):undefined}/>
                           </li>
+                          {isConnected&&syncConsent&&<li>
+                            <div className={settingsRow}>
+                              <SettingsItem icon={RefreshCw} title={syncLabel}>
+                                <SettingsSwitch label={syncLabel} checked={autoSync} disabled={googleCalendarBusy}
+                                  describedBy="google-sync-consent-details" onChange={()=>handleToggleAutoSync?.()}/>
+                              </SettingsItem>
+                            </div>
+                            <p id="google-sync-consent-details" className="px-4 pb-3 text-xs text-[var(--mroya-text-muted)]">
+                              {settingsCopy('googleSyncWithChatDescription')}
+                            </p>
+                          </li>}
                           {isConnected&&<li>
                             <button type="button" onClick={()=>settingsNavigation.open('calendar-selection')} className={settingsAction}>
                               <SettingsItem icon={SlidersHorizontal} title={settingsLabel('calendar-selection')}>
@@ -544,14 +557,14 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                             </li>)}
                           </ul>
                         </fieldset>
-                        <div className={settingsCard}>
+                        {!syncConsent&&<div className={settingsCard}>
                           <div className={settingsRow}>
                             <SettingsItem icon={RefreshCw} title={settingsCopy('automaticSync')}>
                               <SettingsSwitch label={settingsCopy('automaticSync')} checked={autoSync} disabled={googleCalendarBusy}
                                 onChange={()=>handleToggleAutoSync?.()}/>
                             </SettingsItem>
                           </div>
-                        </div>
+                        </div>}
                       </> : <p role="status" className="text-sm text-[var(--mroya-text-muted)]">{settingsCopy('googleStatusDisconnected')}</p>}
                       {extraStatus&&<p role="status" className="text-sm text-[var(--mroya-text-muted)]">{settingsCopy(extraStatus)}</p>}
                       {googleFeedback}
@@ -726,12 +739,13 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                             </>}
                             {page!=='calendar-selection'&&<>
                             <div className="p-3 rounded-[10px] bg-[var(--mroya-surface-muted)]/50 border border-[var(--mroya-divider)] flex items-center justify-between gap-3 text-[13px] font-semibold text-[var(--mroya-text)]">
-                              <span id="google-calendar-auto-sync">{tr('automaticSync', {ns:'connections'})}</span>
+                              <span id="google-calendar-auto-sync">{syncLabel}</span>
                               <button
                                 type="button"
                                 role="switch"
                                 aria-labelledby="google-calendar-auto-sync"
                                 aria-checked={autoSync}
+                                aria-describedby={syncConsent?'google-sync-consent-details':undefined}
                                 disabled={googleCalendarBusy || (!live && !idle)}
                                 onClick={handleToggleAutoSync}
                                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors disabled:opacity-60 ${autoSync ? 'bg-[var(--mroya-primary)]' : 'bg-[var(--mroya-divider)]'}`}
@@ -739,6 +753,9 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
                                 <span aria-hidden="true" className={`h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${autoSync ? 'translate-x-5' : 'translate-x-0'}`} />
                               </button>
                             </div>
+                            {syncConsent&&<p id="google-sync-consent-details" className="text-xs text-[var(--mroya-text-muted)]">
+                              {settingsCopy('googleSyncWithChatDescription')}
+                            </p>}
 
                             <button
                               type="button"

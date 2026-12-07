@@ -13,9 +13,11 @@ export function PrivacyControls({privacy}:{privacy?:PrivacyPresentation}) {
   <p><a href="https://heymroya.com/privacy" className="underline">{label('privacyPolicyLink')}</a> · <a href="https://heymroya.com/terms" className="underline">{label('privacyTermsLink')}</a></p>
   {!state&&!busy&&<p>{label('privacyUnavailable')}</p>}
   {state&&<>
-   <label className="flex gap-3 items-start"><input type="checkbox" checked={state.ai_consent} disabled={busy} onChange={e=>privacy.consent(e.target.checked)}/>
-   <span>{label('privacyConsent')}</span></label>
-   {!state.provider_approved&&<p>{label('privacyProviderPending')}</p>}
+   {!state.consent_via_sync&&<>
+    <label className="flex gap-3 items-start"><input type="checkbox" checked={state.ai_consent} disabled={busy} onChange={e=>privacy.consent(e.target.checked)}/>
+    <span>{label('privacyConsent')}</span></label>
+    {!state.provider_approved&&<p>{label('privacyProviderPending')}</p>}
+   </>}
    <p>{label('privacyDisconnectHelp')}</p>
    <p>{label('privacyDeletionHelp')}</p>
    <div className="flex flex-wrap gap-4">

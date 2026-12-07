@@ -66,6 +66,7 @@ export function calendarWrite(event:Omit<CalendarEvent,'id'>,timezone:string):Ca
 export function googleSyncPresentation(connection?:GoogleConnectionDto):{state:GoogleSyncState;notice:string}{
  if(!connection||connection.status==='disconnected')return {state:'disconnected',notice:''};
  if(connection.status==='reconnect')return {state:'reconnect_required',notice:tr('googleReconnectRequired',{ns:'connections'})};
+ if(connection.sync_notice_version&&!connection.sync_enabled&&!connection.sync_requested)return {state:'connected_auto_off',notice:''};
  const codes=[connection.error_code,...connection.calendars.filter(c=>c.selected&&c.available).map(c=>c.error_code)].filter(Boolean);
  if(connection.jobs.conflict>0||codes.includes('sync_conflict'))return {state:'conflict',notice:tr('googleConflictPaused',{ns:'connections'})};
  if(['pending','running'].includes(connection.sync_status))return {state:connection.initial_synced_at?'syncing':'initial_syncing',notice:tr('googleSyncPending',{ns:'connections'})};

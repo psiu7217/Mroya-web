@@ -30,15 +30,26 @@ export class ChatAttachmentsController {
    },entry.abort.signal);
    if(!this.current(entry)||entry.abort.signal.aborted)return;
    entry.document=document;entry.item.status='ready';entry.item.progress=1;this.emit();
-  }catch(error){if(!this.current(entry)||entry.abort.signal.aborted)return;
-   entry.item.status='error';entry.item.error=tr('attachmentUploadFailed',{ns:'chat'});this.emit();}
+  }catch(error){
+   if(!this.current(entry)||entry.abort.signal.aborted)return;
+   if(error instanceof ApiError&&error.status===422&&error.code==='image_content_blocked'){
+    if(entry.item.previewUrl)URL.revokeObjectURL(entry.item.previewUrl);
+    entry.item.previewUrl=null;
+    entry.item.status='blocked';
+    entry.item.error=error.message;
+   }else{
+    entry.item.status='error';
+    entry.item.error=tr('attachmentUploadFailed',{ns:'chat'});
+   }
+   this.emit();
+  }
  }
  retry=(id:string)=>{const entry=this.entries.get(id);if(!entry||entry.item.status!=='error'||!this.active)return;
   entry.abort=new AbortController();entry.item.status='uploading';entry.item.error=null;entry.item.progress=0;entry.task=this.upload(entry);this.emit();};
  private detach(entry:Entry){this.entries.delete(entry.item.id);if(entry.item.previewUrl)URL.revokeObjectURL(entry.item.previewUrl);}
  remove=(id:string)=>{const entry=this.entries.get(id);if(!entry)return;entry.abort.abort();this.detach(entry);this.emit();
   // The server tombstone also cancels a POST that finishes after this request.
-  void this.source.discardStagedUpload?.(id).catch(()=>{});
+  if(entry.item.status!=='blocked')void this.source.discardStagedUpload?.(id).catch(()=>{});
  };
  clear=()=>{for(const id of [...this.entries.keys()])this.remove(id);};
  stop=()=>{this.clear();this.active=false;};

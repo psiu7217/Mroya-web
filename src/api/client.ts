@@ -25,11 +25,12 @@ function checkedUser(value: unknown): ApiUser {
     throw new ApiError(502,'invalid_response','Invalid API preferences');
   // Missing and unrecognized roles keep the session usable with the least privilege.
   const role = user.role === undefined ? undefined : user.role === 'premium' || user.role === 'admin' ? user.role : 'free';
+  const plan=user.plan===undefined ? undefined : user.plan==='premium' ? 'premium' : 'free';
   const reasoning=(user.preferences as Record<string,unknown>).show_model_reasoning;
   if(reasoning!==undefined&&typeof reasoning!=='boolean')throw new ApiError(502,'invalid_response','Invalid reasoning preference');
   const language=(user.preferences as Record<string,unknown>).language;
   if(language!==undefined&&language!==''&&language!=='en'&&language!=='ru')throw new ApiError(502,'invalid_response','Invalid interface language preference');
-  return (role === undefined ? user : {...user, role}) as unknown as ApiUser;
+  return {...user,...(role===undefined?{}:{role}),...(plan===undefined?{}:{plan})} as unknown as ApiUser;
 }
 // A link is a bearer credential. Never include its value in errors or persistence.
 export function validTelegramLink(value:string):boolean {

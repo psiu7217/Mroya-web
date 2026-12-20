@@ -589,3 +589,13 @@ Missing configuration returns 503; no anonymous transcription is enabled.
 Stop inserts editable text into the composer. The recording toolbar's arrow
 inserts the text and submits the draft through the ordinary chat send endpoint.
 See [implementation and mobile acceptance](SPEECH-TO-TEXT.md).
+
+
+## Optional session plan in the billing test profile
+
+The companion API draft returns an optional `user.plan` on login and session
+refresh. Settings displays Premium only for the exact value `premium`. Missing
+and unknown plans retain Free. This field is for display only. All role checks,
+feature gates and authorization remain independent. Check the plan after reloading
+the session following a payment or cancellation. No checkout or API key is embedded
+in the Web client.

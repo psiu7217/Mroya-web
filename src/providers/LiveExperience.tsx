@@ -159,7 +159,7 @@ export function LiveExperience({install,source,user,onExpired,onLogout}:{install
   retainCalendar:inSettings&&lastNonSettings.current==='calendar',retainNotes:visitedNotes.current,
   settingsNavigation:{page:settingsPage,open:openSettingsPage,back:navigation.back,showReasoning:preferences.show_model_reasoning,showPrivacy:state.capabilities?.google_data_privacy===true,toggleReasoning:preferences.setShowModelReasoning},
   account,activeSection:section,isSidebarCollapsed:layout.collapsed,mobileMenuOpen:layout.mobile,
-  theme:preferences.theme,appearance:layout.appearance,plan:'free',planModalOpen:false,
+  theme:preferences.theme,appearance:layout.appearance,plan:user.plan==='premium'?'premium':'free',planModalOpen:false,
   language:preferences.language,onChangeLanguage:preferences.setLanguage,
   conversations:conversationListPresentation(state.conversations,user.timezone),activeConversationId:state.activeConversationId,activeConversation:conversation,
   memories,nodes:graph.nodes,edges:graph.edges,events:calendar.state.events,reminders:[],liveReminders:reminderList.presentation,notesAvailable:notes.available,notes:notes.notes,notesRuntime:{...notes.presentation,onSelect:openDetail},connections:[],

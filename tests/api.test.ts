@@ -312,3 +312,12 @@ test('Telegram preserves response-body cancellation instead of treating it as in
  response.json=async()=>{throw new DOMException('Aborted','AbortError');};
  await assert.rejects(new MroyaApi(fakeFetch(()=>response)).telegramStatus(),{name:'AbortError'});
 });
+
+test('session plan comes only from the server and never upgrades the account role',async()=>{
+ for(const [plan,expected] of [[undefined,undefined],['free','free'],['premium','premium'],['admin','free'],[true,'free']] as const){
+  const api=new MroyaApi(fakeFetch(()=>json({user:{...user,role:'free',plan}})));
+  const session=await api.me();
+  assert.equal(session.user.role,'free');
+  assert.equal(session.user.plan,expected);
+ }
+});

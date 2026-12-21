@@ -29,7 +29,9 @@ function checkedUser(value: unknown): ApiUser {
   if(reasoning!==undefined&&typeof reasoning!=='boolean')throw new ApiError(502,'invalid_response','Invalid reasoning preference');
   const language=(user.preferences as Record<string,unknown>).language;
   if(language!==undefined&&language!==''&&language!=='en'&&language!=='ru')throw new ApiError(502,'invalid_response','Invalid interface language preference');
-  return (role === undefined ? user : {...user, role}) as unknown as ApiUser;
+  const checked = role === undefined ? user : {...user, role};
+  const plan = user.plan === 'premium' ? 'premium' : 'free';
+  return (user.plan === undefined ? checked : {...checked, plan}) as unknown as ApiUser;
 }
 // A link is a bearer credential. Never include its value in errors or persistence.
 export function validTelegramLink(value:string):boolean {

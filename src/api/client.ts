@@ -17,6 +17,14 @@ import {readChatStream} from './sse.ts';
 import {readDocument,readDocumentPage,readDocumentCategories,readDocumentCategory,readDocumentDetail,readDocumentDeletion} from './documents.ts';
 import type {DocumentCorrection,DocumentLibraryQuery} from '../types/documents.ts';
 import {tr} from '../i18n/index.ts';
+function readUsage(value:unknown):ApiUser['ai_usage'] {
+  if(!value||typeof value!=='object')return;
+  const {used_percent,resets_at,monthly_used_percent}=value as Record<string,unknown>;
+  const percent=(n:unknown):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<=100;
+  if(!percent(used_percent)||typeof resets_at!=='string'||!Number.isFinite(Date.parse(resets_at)))return;
+  return {used_percent,resets_at,...(percent(monthly_used_percent)?{monthly_used_percent}:{})};
+}
+
 function checkedUser(value: unknown): ApiUser {
   if (!value || typeof value !== 'object') throw new ApiError(502,'invalid_response','Missing API user');
   const user=value as Record<string,unknown>;
@@ -30,7 +38,9 @@ function checkedUser(value: unknown): ApiUser {
   if(reasoning!==undefined&&typeof reasoning!=='boolean')throw new ApiError(502,'invalid_response','Invalid reasoning preference');
   const language=(user.preferences as Record<string,unknown>).language;
   if(language!==undefined&&language!==''&&language!=='en'&&language!=='ru')throw new ApiError(502,'invalid_response','Invalid interface language preference');
-  const checked = role === undefined ? user : {...user, role};
+  const {ai_usage,...profile}=user;
+  const usage=readUsage(ai_usage);
+  const checked={...profile,...(role===undefined?{}:{role}),...(usage?{ai_usage:usage}:{})};
   const plan = user.plan === 'premium' ? 'premium' : 'free';
   return (user.plan === undefined ? checked : {...checked, plan}) as unknown as ApiUser;
 }

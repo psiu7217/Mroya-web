@@ -312,3 +312,14 @@ test('Telegram preserves response-body cancellation instead of treating it as in
  response.json=async()=>{throw new DOMException('Aborted','AbortError');};
  await assert.rejects(new MroyaApi(fakeFetch(()=>response)).telegramStatus(),{name:'AbortError'});
 });
+
+test('plan usage accepts only public percentages and a valid reset date', async()=>{
+ const resets_at='2026-12-28T00:00:00+00:00';
+ const profile=async(ai_usage:unknown)=>(await new MroyaApi(fakeFetch(()=>json({user:{...user,plan:'premium',ai_usage}}))).me()).user;
+ const result=await profile({used_percent:37,monthly_used_percent:0,resets_at,spent_usd:2,limit_usd:5});
+ assert.equal(result.plan,'premium');
+ assert.deepEqual(result.ai_usage,{used_percent:37,monthly_used_percent:0,resets_at});
+ for(const value of [undefined,null,{used_percent:101,resets_at},{used_percent:0,resets_at:'invalid'}]){
+  assert.equal((await profile(value)).ai_usage,undefined);
+ }
+});

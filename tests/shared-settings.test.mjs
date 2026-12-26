@@ -171,3 +171,13 @@ test('Production editor routes through existing nickname preference actions',()=
  assert.match(source,/onSaveNickname:preferences.saveNickname/);
  assert.match(source,/onClearNickname:\(\)=>preferences.saveNickname\(''\)/);
 });
+
+test('live plan displays percentages and renewal without billing amounts',()=>{
+ const html=markup({live:true,activeTab:'plan',plan:'premium',settingsNavigation:{page:'plan',back:noop,open:noop},
+  aiUsage:{used_percent:37,monthly_used_percent:100,resets_at:'2026-12-28T00:00:00+00:00'}});
+ assert.match(html,/37%/);
+ assert.match(html,/100%/);
+ assert.match(html,/aria-valuenow="37"/);
+ assert.match(html,/28/);
+ assert.doesNotMatch(html,/USD|\$|limit_usd|spent_usd/);
+});

@@ -19,7 +19,7 @@ import { ConnectionsSettingsView } from '../components/ConnectionsSettingsView';
 import { NotesView } from '../components/NotesView';
 import {FilesView} from '../components/FilesView';
 import {tr} from '../i18n';
-import {countsTowardTaskBadge} from '../hooks/aiTaskPresentation';
+import {countsTowardTaskBadge} from '../utils/aiTaskPresentation';
 export function WorkspaceView({model}: {model:WorkspaceModel}) {
  const runtime=model.runtime;
  const settings=model.settingsNavigation;
@@ -28,6 +28,7 @@ export function WorkspaceView({model}: {model:WorkspaceModel}) {
  const closeTasks=()=>{setTasksOpen(false);model.aiTasks?.onClose();};
  const tasksPresentation=model.aiTasks?{...model.aiTasks,onOpen:openTasks,onClose:closeTasks}:undefined;
  const feedback=model.feedback??runtime;
+ const limitReached=feedback?.error==='ai_budget_exhausted';
  const {account, activeSection:requestedSection, isSidebarCollapsed, mobileMenuOpen, theme, plan, planModalOpen, conversations, activeConversationId, memories, events, nodes, connections, reminders, reminderModalOpen, editingReminder, reminderPreselectedEventId, handleAddOrUpdateReminder, handleDeleteReminder, handleToggleCompleteReminder, handleTogglePauseReminder, handleUnlinkReminder, handleSimulateGoogleSync, isContextPanelOpen, selectedMemoryViewId, selectedGraphNodeId, selectedCalendarEventId, settingsTab, addedActionIds, activeConversation, focusedMemory, relatedMemoriesForActiveChat, upcomingRelatedEvent, handleNewChat, handleSendMessage, handleCitationClick, handleChatActionClick, googleCalendarConnected, edges, onSidebarSelectSection, onSidebarSelectConversation, onSidebarTogglePlan, onSidebarOpenPlanModal, onSidebarToggleTheme, onSidebarToggleCollapse, onSidebarCloseMobile, onSidebarOpenSettingsTab, onChatWorkspaceExpandSidebar, onWorkspaceOpenMobile, onChatWorkspaceToggleContextPanel, onChatWorkspaceTogglePlan, onChatWorkspaceOpenPlanModal, onChatWorkspaceToggleTheme, onChatWorkspaceOpenSettingsTab, onMemoryContextPanelClose, onMemoryContextPanelSelectMemory, onMemoryContextPanelOpenInMemoryView, onMemoryContextPanelOpenInMemoryMap, onMemoryContextPanelOpenInCalendar, onCalendarViewAddEvent, onCalendarViewOpenMemory, onCalendarViewOpenConnections, onCalendarViewAddReminder, onCalendarViewNavigateToReminders, onCalendarViewExpandSidebar, onRemindersViewUpdateReminder, onRemindersViewOpenCalendarEvent, onRemindersViewOpenNewReminderModal, onRemindersViewOpenEditReminderModal, onRemindersViewExpandSidebar, onMemoryViewSelectMemory, onMemoryViewUpdateMemory, onMemoryViewForgetMemory, onMemoryViewAddMemory, onMemoryViewExploreInMap, onMemoryViewAskMroyaAbout, onMemoryViewExpandSidebar, onMemoryMapViewSelectNode, onMemoryMapViewOpenMemory, onMemoryMapViewAskAboutNode, onMemoryMapViewExpandSidebar, onConnectionsSettingsViewToggleConnection, onConnectionsSettingsViewSelectPlan, onConnectionsSettingsViewSelectTheme, onConnectionsSettingsViewChangeTab, onConnectionsSettingsViewExpandSidebar, onClosePlanPreview, onPreviewFreePlan, onPreviewPremiumPlan, onReminderEditorModalClose}=model;
  const notesAvailable=model.notesAvailable===true;
  const activeSection=requestedSection==='notes'&&!notesAvailable?'chat':requestedSection;
@@ -71,8 +72,9 @@ export function WorkspaceView({model}: {model:WorkspaceModel}) {
       {/* Center Primary Workspace + Optional Contextual Memory Details */}
       <main className="flex-1 flex flex-col min-w-0 h-full relative overflow-hidden">
         {feedback && (feedback.error || feedback.loading) && <div role={feedback.error?'alert':'status'} className="px-4 py-2 text-sm bg-[var(--mroya-surface-muted)] border-b border-[var(--mroya-divider)] shrink-0">
-          {feedback.error ? tr('loadFailed',{ns:'workspace'}) : tr('loading',{ns:'workspace'})}
-          {feedback.error && <button disabled={feedback.busy||feedback.loading} onClick={feedback.onRetry} className="ml-3 underline">{tr('retry',{ns:'common'})}</button>}
+          {limitReached ? tr('aiLimitReached',{ns:'chat'}) : feedback.error ? tr('loadFailed',{ns:'workspace'}) : tr('loading',{ns:'workspace'})}
+          {limitReached ? <button type="button" className="ml-3 underline" onClick={()=>onSidebarOpenSettingsTab('plan')}>{tr('myPlan',{ns:'sidebar'})}</button>
+           : feedback.error && <button disabled={feedback.busy||feedback.loading} onClick={feedback.onRetry} className="ml-3 underline">{tr('retry',{ns:'common'})}</button>}
         </div>}
         {runtime?.timezoneSettings?.status==='error'&&<div role="alert" className="px-4 py-2 text-sm bg-[var(--mroya-surface-muted)] border-b border-[var(--mroya-divider)] shrink-0">
           {tr('timezoneError',{ns:'workspace'})}
@@ -283,6 +285,7 @@ export function WorkspaceView({model}: {model:WorkspaceModel}) {
             connections={connections}
             onToggleConnection={onConnectionsSettingsViewToggleConnection}
             plan={plan}
+            aiUsage={model.aiUsage}
             planFeatures={runtime ? {
               chat:runtime.chatAvailable, notes:notesAvailable, memory:runtime.memoryAvailable, files:!!model.files,
               calendar:runtime.calendarAvailable, connections:!!model.googleCalendarAvailable||runtime.telegram?.status?.configured===true,

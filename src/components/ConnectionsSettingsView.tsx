@@ -8,7 +8,7 @@ import {timezoneChoices} from '../utils/timezones';
 import type { AccountPresentation, NotificationPresentation, NotificationPreview, TelegramPresentation, TimezonePresentation, SettingsPage, SettingsNavigation, WorkspaceModel } from '../types/workspace';
 import type {AppLanguage} from '../types/api';
 import {tr} from '../i18n';
-import {currentLocale} from '../i18n/format';
+import {currentLocale,formatDate} from '../i18n/format';
 import React from 'react';
 import {
   Link2,
@@ -137,6 +137,18 @@ function SettingsChoice({icon,title,selected,onClick,disabled}:{icon:LucideIcon;
 const featureLabels = {
   chat:'navChat', notes:'navNotes', memory:'navMemory', files:'navFiles', calendar:'navCalendar', connections:'navConnections',
 };
+function UsageMeter({label,percent}:{label:string;percent:number}) {
+  return <div className="space-y-2 px-2 py-3 text-sm">
+    <div className="flex items-center justify-between gap-3">
+      <span>{label}</span><span className="font-semibold tabular-nums">{percent}%</span>
+    </div>
+    <div role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}
+      className="h-1.5 overflow-hidden rounded-full bg-[var(--mroya-surface-muted)]">
+      <div className="h-full rounded-full bg-[var(--mroya-text)]" style={{width:percent+'%'}}/>
+    </div>
+  </div>;
+}
+
 type PlanFeatures = Partial<Record<keyof typeof featureLabels,boolean>>;
 
 export interface ConnectionsSettingsViewProps extends Pick<WorkspaceModel,
@@ -164,6 +176,7 @@ export interface ConnectionsSettingsViewProps extends Pick<WorkspaceModel,
   onToggleConnection: (id: string) => void;
   plan: SubscriptionPlan;
   planFeatures?: PlanFeatures;
+  aiUsage?:import('../types/api').AiUsage;
   onSelectPlan: (plan: SubscriptionPlan) => void;
   theme: ThemeMode;
   onSelectTheme: (theme: ThemeMode) => void;
@@ -193,7 +206,7 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
   account,
   connections,
   onToggleConnection,
-  plan,planFeatures,
+  plan,planFeatures,aiUsage,
   onSelectPlan,
   theme,
   onSelectTheme,
@@ -379,7 +392,14 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
           {settingsNavigation && page==='memory-transfer' && memoryTransfer && <MemoryTransferSettings transfer={memoryTransfer} compact/>}
           {page==='plan' && <>
             <div className={settingsCard}>
-              <div className={settingsRow}><SettingsItem icon={CreditCard} title={tr(plan==='premium'?'premium':'free',{ns:'sidebar'})} detail={settingsCopy('subscriptionUnavailable')}/></div>
+              <div className={settingsRow}><SettingsItem icon={CreditCard} title={tr(plan==='premium'?'premium':'free',{ns:'sidebar'})} detail={settingsCopy(aiUsage?'currentSubscription':'subscriptionUnavailable')}/></div>
+              {aiUsage&&<>
+                <UsageMeter label={settingsCopy('weeklyUsage')} percent={aiUsage.used_percent}/>
+                <div className="px-2 pb-3 text-xs text-[var(--mroya-text-muted)]">
+                  {tr('usageReset',{ns:'connections',date:formatDate(aiUsage.resets_at,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZoneName:'short'},account.timezone||'UTC')})}
+                </div>
+                {aiUsage.monthly_used_percent!==undefined&&<UsageMeter label={settingsCopy('monthlyUsage')} percent={aiUsage.monthly_used_percent}/>}
+              </>}
             </div>
             {availableFeatures.length>0&&<section>
               <h2 className="mb-2 px-1 text-sm font-semibold">{settingsCopy('planFeaturesTitle')}</h2>

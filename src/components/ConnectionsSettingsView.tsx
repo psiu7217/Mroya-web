@@ -396,7 +396,7 @@ export const ConnectionsSettingsView: React.FC<ConnectionsSettingsViewProps> = (
               {aiUsage&&<>
                 <UsageMeter label={settingsCopy('weeklyUsage')} percent={aiUsage.used_percent}/>
                 <div className="px-2 pb-3 text-xs text-[var(--mroya-text-muted)]">
-                  {tr('usageReset',{ns:'connections',date:formatDate(aiUsage.resets_at,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZoneName:'short'},account.timezone||'UTC')})}
+                  {tr('usageReset',{ns:'connections',date:formatDate(aiUsage.resets_at,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'},account.timezone||'UTC')})}
                 </div>
                 {aiUsage.monthly_used_percent!==undefined&&<UsageMeter label={settingsCopy('monthlyUsage')} percent={aiUsage.monthly_used_percent}/>}
               </>}

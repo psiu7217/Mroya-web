@@ -9,6 +9,9 @@ export default defineConfig(({ mode }) => {
   if (!['design', 'production'].includes(target)) throw new Error('Invalid MROYA_BUILD_TARGET');
   const buildId = randomUUID();
   return {
+    build: target === 'production' ? {
+      rollupOptions: {input: ['index.html', 'src/checkout-link.html']},
+    } : {},
     define: {__MROYA_BUILD_ID__: JSON.stringify(buildId)},
     plugins: [react(), tailwindcss(), {
       name: 'mroya-build-version',

@@ -178,6 +178,6 @@ test('live plan displays percentages and renewal without billing amounts',()=>{
  assert.match(html,/37%/);
  assert.match(html,/100%/);
  assert.match(html,/aria-valuenow="37"/);
- assert.match(html,/28/);
+ assert.match(html,/28[^<]*03:00(?:\s*AM)?</i);
  assert.doesNotMatch(html,/USD|\$|limit_usd|spent_usd/);
 });

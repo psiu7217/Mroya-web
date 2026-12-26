@@ -3,7 +3,7 @@ import {ArrowLeft, ChevronRight, RefreshCw, Sparkles,X,Clock,Loader2,CheckCircle
 import type {AiTask,AiTaskStatus} from '../types/aiTasks';
 import {tr} from '../i18n/index.ts';
 import {currentLocale} from '../i18n/format';
-import {taskGroup,reviewQuestions,needsTaskReview} from '../hooks/aiTaskPresentation';
+import {taskGroup,reviewQuestions,needsTaskReview} from '../utils/aiTaskPresentation';
 import {DialogFocus} from './DialogFocus';
 
 export interface AiTasksDrawerProps {

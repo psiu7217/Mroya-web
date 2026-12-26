@@ -6,7 +6,7 @@ import {createServer} from 'vite';
 
 const vite=await createServer({mode:'design',server:{middlewareMode:true,hmr:false},appType:'custom'});
 after(()=>vite.close());
-const {countsTowardTaskBadge}=await vite.ssrLoadModule('/src/hooks/aiTaskPresentation.ts');
+const {countsTowardTaskBadge}=await vite.ssrLoadModule('/src/utils/aiTaskPresentation.ts');
 const {readAiTask}=await vite.ssrLoadModule('/src/api/aiTasks.ts');
 const {WorkspaceView}=await vite.ssrLoadModule('/src/pages/WorkspaceView.tsx');
 const {useDemoWorkspace}=await vite.ssrLoadModule('/src/demo/useDemoWorkspace.ts');

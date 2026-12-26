@@ -1,8 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Send,Pencil,X,Loader2,CheckCircle2,Clock,AlertCircle,Ban,HelpCircle} from 'lucide-react';
 import {tr} from '../i18n/index.ts';
-import {ApiError} from '../api/errors.ts';
-import {taskTimeRemaining} from '../api/aiTasks.ts';
+import {taskTimeRemaining} from '../utils/aiTaskPresentation.ts';
 import type {AiTask,AiTaskStatus} from '../types/aiTasks';
 import {AssistantMarkdown} from './AssistantMarkdown';
 
@@ -18,6 +17,11 @@ export interface AiTaskConfirmationCardProps {
   refreshTask?:(id:string)=>Promise<AiTask>;
   /** Submits the canonical revision message produced from the original description. */
   onEditSubmit:(description:string,comment:string)=>Promise<boolean>|boolean|void;
+}
+
+function confirmationNotice(error:unknown) {
+  return error instanceof Error&&'code' in error&&error.code==='confirm_window_closed'
+    ? 'taskWindowClosed' : 'taskConfirmUnavailable';
 }
 
 const targetLabels:{[k:string]:string}={memory:'taskTypeMemory',calendar:'taskTypeCalendar',notes:'taskTypeNotes'};
@@ -105,7 +109,7 @@ function TaskConfirmationRow({task,compact,legacyReview,beginReview,approveTask,
       if(action==='approve')await approveTask?.(task.id);else await revokeTask?.(task.id);
       await reconcile();
     }catch(error){
-      setNotice(error instanceof ApiError&&error.code==='confirm_window_closed'?'taskWindowClosed':'taskConfirmUnavailable');
+      setNotice(confirmationNotice(error));
       await reconcile();
     }finally{setBusy(null);}
   };
@@ -115,10 +119,10 @@ function TaskConfirmationRow({task,compact,legacyReview,beginReview,approveTask,
     setFrozen(true);setBusy('revoke');setNotice(null);
     try{
       const next=await revokeTask(task.id);
-      if(next.status!=='cancelled')throw new ApiError(409,'cancel_not_allowed','Original task was not revoked');
+      if(next.status!=='cancelled')throw new Error('Original task was not revoked');
       setEditing(true); // Remains visible while the canonical original is cancelled.
     }catch(error){
-      setNotice(error instanceof ApiError&&error.code==='confirm_window_closed'?'taskWindowClosed':'taskConfirmUnavailable');
+      setNotice(confirmationNotice(error));
       const current=await reconcile();
       if(current?.status==='cancelled'){setEditing(true);setNotice(null);}
       else setFrozen(false);

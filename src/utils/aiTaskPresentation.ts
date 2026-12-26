@@ -18,3 +18,7 @@ export function reviewQuestions(task:AiTask):string[]{
  if(!task.needsClarification)return [];
  return [...new Set(task.questions??[])];
 }
+
+export function taskTimeRemaining(task:AiTask,now=Date.now()):number|null {
+  return task.confirmDeadlineAt?Math.max(0,Date.parse(task.confirmDeadlineAt)-now-(task.serverClockOffsetMs??0)):null;
+}

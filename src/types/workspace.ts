@@ -107,6 +107,7 @@ export interface WorkspaceModel {
     theme: ThemeMode;
     appearance?: 'light'|'dark';
     plan: SubscriptionPlan;
+    aiUsage?:import('./api').AiUsage;
     planModalOpen: boolean;
     conversations: ConversationListItem[];
     activeConversationId: string | null;

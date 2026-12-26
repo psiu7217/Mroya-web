@@ -49,6 +49,23 @@ export function LiveExperience({install,source,user,onExpired,onLogout}:{install
  const reminderList=useLiveReminders(source,user.id,state.capabilities?.reminders===true,section==='reminders',confirmedUser.timezone,onExpired);
  const features={googleCalendar:hasFeature(user.role,'google_calendar'),reminders:reminderList.available};
  const inSettings=section==='connections';
+ const [subscription,setSubscription]=useState<Pick<ApiUser,'plan'|'ai_usage'>>(user);
+ React.useEffect(()=>{
+  if(!inSettings||settingsPage!=='plan')return;
+  const abort=new AbortController();
+  const refresh=async()=>{
+   try{
+    const session=await source.session(abort.signal);
+    if(abort.signal.aborted)return;
+    if(session.status!=='authenticated'||session.user.id!==user.id){onExpired();return;}
+    setSubscription({plan:session.user.plan,ai_usage:session.user.ai_usage});
+   }catch{/* Preserve the last confirmed usage during a temporary outage. */}
+  };
+  const visible=()=>{if(!document.hidden)void refresh();};
+  void refresh();
+  document.addEventListener('visibilitychange',visible);
+  return ()=>{abort.abort();document.removeEventListener('visibilitychange',visible);};
+ },[inSettings,settingsPage,source,user.id,onExpired]);
  const lastNonSettings=React.useRef<NavSection>('chat');
  const visitedNotes=React.useRef(false);
  if(!inSettings)lastNonSettings.current=section;
@@ -159,7 +176,7 @@ export function LiveExperience({install,source,user,onExpired,onLogout}:{install
   retainCalendar:inSettings&&lastNonSettings.current==='calendar',retainNotes:visitedNotes.current,
   settingsNavigation:{page:settingsPage,open:openSettingsPage,back:navigation.back,showReasoning:preferences.show_model_reasoning,showPrivacy:state.capabilities?.google_data_privacy===true,toggleReasoning:preferences.setShowModelReasoning},
   account,activeSection:section,isSidebarCollapsed:layout.collapsed,mobileMenuOpen:layout.mobile,
-  theme:preferences.theme,appearance:layout.appearance,plan:user.plan??'free',planModalOpen:false,
+  theme:preferences.theme,appearance:layout.appearance,plan:subscription.plan??'free',aiUsage:subscription.ai_usage,planModalOpen:false,
   language:preferences.language,onChangeLanguage:preferences.setLanguage,
   conversations:conversationListPresentation(state.conversations,user.timezone),activeConversationId:state.activeConversationId,activeConversation:conversation,
   memories,nodes:graph.nodes,edges:graph.edges,events:calendar.state.events,reminders:[],liveReminders:reminderList.presentation,notesAvailable:notes.available,notes:notes.notes,notesRuntime:{...notes.presentation,onSelect:openDetail},connections:[],

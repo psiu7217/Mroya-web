@@ -146,6 +146,15 @@ The Web guest/login state reads the public google_oauth capability. The existing
 
 Submit an ordinary same-origin POST form to auth/google/start/; do not fetch-follow Google's redirect and do not add a browser Google SDK/JWT. The exact registered callback is https://app.heymroya.com/api/v1/auth/google/callback/. Client secret remains on API only. After return, me/ establishes the UI identity and fresh CSRF supports later writes. Display only the documented auth_error allowlist. Return notices survive initial session loading and retry; guests see the login dialog, and an already authenticated session sees a dismissible notice. Unknown codes are ignored and the parameter is removed without discarding other query parameters/hash. Google signup requires verified email. The current API can link a unique matching ordinary account; staff/superuser linking requires authenticated Google Connect. Password signup is not published; newly created Google accounts have no usable password. See the canonical API OAuth reference for the current connect/session rules.
 
+## Plan usage
+
+Login and GET me/ supply user.plan and user.ai_usage. Render used_percent as the
+weekly percentage and resets_at in the account time zone. Show monthly_used_percent
+only when present. The server calculates the percentages and enforces the limits
+before AI dispatch. Request a fresh profile when opening My plan. A 429 with
+ai_budget_exhausted can also occur when the remaining allowance is too small
+for an operation.
+
 ## Premium checkout
 
 The production checkout on `https://heymroya.com` embeds the lightweight

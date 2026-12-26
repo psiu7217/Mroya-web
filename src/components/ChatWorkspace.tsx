@@ -57,7 +57,7 @@ import { AiTaskCompletionToast } from './AiTaskCompletionToast';
 import { AiTaskConfirmationCard } from './AiTaskConfirmationCard';
 import {taskMessageText} from '../utils/taskMessage';
 import type { AiTasksPresentation } from '../types/aiTasks';
-import {countsTowardTaskBadge} from '../hooks/aiTaskPresentation';
+import {countsTowardTaskBadge} from '../utils/aiTaskPresentation';
 
 const imageRatios = ['', '1:1', '3:4', '4:3'] as const;
 type ImageRatio = typeof imageRatios[number];

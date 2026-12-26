@@ -78,7 +78,3 @@ export function newerTask(current:AiTask|undefined,incoming:AiTask):AiTask {
   return previous>next||previous===next&&(rank(current.status)>rank(incoming.status)
     ||current.confirmDeadlineAt!==undefined&&incoming.confirmDeadlineAt===undefined)?current:incoming;
 }
-
-export function taskTimeRemaining(task:AiTask,now=Date.now()):number|null {
-  return task.confirmDeadlineAt?Math.max(0,Date.parse(task.confirmDeadlineAt)-now-(task.serverClockOffsetMs??0)):null;
-}

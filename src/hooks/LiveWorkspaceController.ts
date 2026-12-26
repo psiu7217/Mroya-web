@@ -281,7 +281,7 @@ export class LiveWorkspaceController {
  snapshot=()=>this.state;
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn);};};
  private set(patch:Partial<LiveState>){this.state={...this.state,...patch};for(const fn of this.listeners)fn();}
- private failure(error:unknown){if(error instanceof ApiError&&error.status===401){this.stop();this.expired();return;}this.set({error:error instanceof Error?error.message:'Workspace unavailable'});}
+ private failure(error:unknown){if(error instanceof ApiError&&error.status===401){this.stop();this.expired();return;}this.set({error:error instanceof ApiError&&error.code==='ai_budget_exhausted'?error.code:error instanceof Error?error.message:'Workspace unavailable'});}
  start(){
   if(this.taskAbort.signal.aborted)this.taskAbort=new AbortController();
   if(typeof window!=='undefined')window.addEventListener('focus',this.taskWake);

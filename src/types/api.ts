@@ -5,7 +5,8 @@ export interface TelegramDisconnectResponse {connected:false}
 export type ThemeMode = 'system'|'light'|'dark';
 export type AppLanguage='en'|'ru';
 export type AccountRole='free'|'premium'|'admin';
-export interface ApiUser { id:number; username:string; role?:AccountRole; plan?:'free'|'premium'; email:string; first_name:string; last_name:string; timezone:string; nickname:string; preferences:{theme:ThemeMode;show_model_reasoning?:boolean;language?:AppLanguage|''} }
+export interface AiUsage { used_percent:number; resets_at:string; monthly_used_percent?:number }
+export interface ApiUser { id:number; ai_usage?:AiUsage; username:string; role?:AccountRole; plan?:'free'|'premium'; email:string; first_name:string; last_name:string; timezone:string; nickname:string; preferences:{theme:ThemeMode;show_model_reasoning?:boolean;language?:AppLanguage|''} }
 export type PreferencesPatch = Partial<Pick<ApiUser,'nickname'> & {theme:ThemeMode;show_model_reasoning:boolean;timezone:string;timezone_only_if_unset:boolean;language:AppLanguage;language_only_if_unset:boolean}>;
 export interface ReportContext {turn_id:string;request_trace_id?:number;report_token?:string;report_url:string}
 export interface IssueReportResponse {issue:{id?:string;turn_id:string;request_trace_id?:number;report_token?:string;status:'new'|'investigating'|'resolved';created_at:string};created:boolean}

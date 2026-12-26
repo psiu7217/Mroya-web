@@ -146,11 +146,27 @@ The Web guest/login state reads the public google_oauth capability. The existing
 
 Submit an ordinary same-origin POST form to auth/google/start/; do not fetch-follow Google's redirect and do not add a browser Google SDK/JWT. The exact registered callback is https://app.heymroya.com/api/v1/auth/google/callback/. Client secret remains on API only. After return, me/ establishes the UI identity and fresh CSRF supports later writes. Display only the documented auth_error allowlist. Return notices survive initial session loading and retry; guests see the login dialog, and an already authenticated session sees a dismissible notice. Unknown codes are ignored and the parameter is removed without discarding other query parameters/hash. Google signup requires verified email. The current API can link a unique matching ordinary account; staff/superuser linking requires authenticated Google Connect. Password signup is not published; newly created Google accounts have no usable password. See the canonical API OAuth reference for the current connect/session rules.
 
+## Premium checkout
+
+The production checkout on `https://heymroya.com` embeds the lightweight
+`/src/checkout-link.html` document from Mroya Web. It accepts a single challenge
+from its direct, top-level parent on that origin. The shared session client makes
+a same-origin CSRF-protected JSON POST to `billing/lava/start/`. It returns only
+the one-use code from the fixed checkout URL, a confirmed guest result, or an
+unavailable signal. The application session, CSRF token and profile stay on
+the app origin. Checkout redeems the code with the verifier it generated.
+
+The app routes `/checkout/login` and `/checkout/switch` accept `lang=ru` or
+`lang=en` and return to the corresponding fixed checkout page after sign-in.
+Switching requires explicit confirmation before signing out of a live app
+session. Closing the sign-in form returns to checkout. The checkout sign-out
+action only ends the payment session.
+
 ## Capabilities and boundaries
 
 Available in the original contract: chat, memory_read, memory_mutations_via_chat. google_oauth is configuration-dependent. Backend Calendar PR #28 additionally advertises calendar_rest, connections_rest and local_recurrence; enable these only from actual runtime capabilities, since older servers still return false. memory_mutations_rest, reminders and sse_token_streaming remain unsupported. Missing/unknown flags mean unsupported. See the Calendar section below.
 
-Authenticated Google Connect is published by the API; a Connect UI is outside this preferences PR. There are no public subscription, password signup, general attachment upload or chat cancellation endpoints. Voice dictation is separately introduced by the companion Speech-to-Text Backend PR described below. Existing internal modules and design screens do not establish those contracts. If a required route is absent, report the necessary API work; never invent a URL or pass local simulated state off as persisted data.
+Authenticated Google Connect is published by the API; a Connect UI is outside this preferences PR. The Premium checkout handoff is described above. Password signup remains unavailable. Voice dictation is separately introduced by the companion Speech-to-Text Backend PR described below. Existing internal modules and design screens do not establish those contracts. If a required route is absent, report the necessary API work; never invent a URL or pass local simulated state off as persisted data.
 
 Design Mode remains a separate offline build with fictional data/accounts. Production cannot be switched into Design Mode through query strings, storage or a user control. Preserve all visual screens and responsive layout; live unavailable features remain explicitly unavailable. See [AI Studio workflow](AI_STUDIO_WORKFLOW.md) and [guest/live behavior](GUEST_CHAT.md).
 

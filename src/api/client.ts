@@ -11,6 +11,7 @@ import type {ReportContext,IssueReportResponse,TelegramConnectionStatus,Telegram
 import {readReportContext,isTurnUuid} from './reportContext.ts';
 import {readPrivacy,readPrivacyReceipt,type PrivacyKind} from './privacy.ts';
 import {ApiError} from './errors.ts';
+import {SessionApi} from './session.ts';
 import {conversationId,conversationTitle,readConversation,readCompletionConversation,readConversationPage,readConversationHistory} from './conversations.ts';
 import {readChatStream} from './sse.ts';
 import {readDocument,readDocumentPage,readDocumentCategories,readDocumentCategory,readDocumentDetail,readDocumentDeletion} from './documents.ts';
@@ -42,7 +43,7 @@ export function validTelegramLink(value:string):boolean {
       && /^[A-Za-z0-9_-]+$/.test(url.searchParams.get('start')??'');
   } catch {return false;}
 }
-export class MroyaApi {
+export class MroyaApi extends SessionApi {
   async privacySettings(signal?:AbortSignal){return readPrivacy(await this.json('me/privacy/',undefined,signal));}
   async savePrivacyConsent(enabled:boolean,noticeVersion:string,signal?:AbortSignal){
     return readPrivacy(await this.json('me/privacy/',{ai_consent:enabled,notice_version:noticeVersion},signal,'PATCH'));
@@ -337,32 +338,6 @@ export class MroyaApi {
   }
   async syncCalendarGoogle(id:string,signal?:AbortSignal){if(!calendarUuid(id))throw new Error('Invalid connection UUID');const data=await this.json<{status:string}>('calendar/google/connections/'+id+'/sync/',{},signal);if(data.status!=='pending')throw new ApiError(502,'invalid_response','Sync request was not confirmed');}
   async disconnectCalendarGoogle(id:string,signal?:AbortSignal){if(!calendarUuid(id))throw new Error('Invalid connection UUID');const data=await this.json<{status:string;revoked?:boolean;revocation_pending?:boolean}>('calendar/google/connections/'+id+'/',{},signal,'DELETE');if(data.status!=='disconnected')throw new ApiError(502,'invalid_response','Disconnect was not confirmed');return {revoked:data.revoked===true,revocationPending:data.revocation_pending===true};}
-  private token='';
-  private csrfPending:Promise<void>|null=null;
-  private fetcher:typeof fetch;
-  constructor(fetcher:typeof fetch=(input,init)=>globalThis.fetch(input,init)) {this.fetcher=fetcher;}
-  private async check(response:Response):Promise<void> {
-    if(response.ok)return;
-    const body=await response.json().catch(()=>({}));
-    if(response.status===401||response.status===403)this.token='';
-    const fields=body?.error?.fields;
-    throw new ApiError(response.status,typeof body?.error?.code==='string'?body.error.code:'http_error',typeof body?.error?.message==='string'?body.error.message:`HTTP ${response.status}`,
-      fields && typeof fields==='object' && !Array.isArray(fields) ? fields : undefined);
-  }
-  private async json<T>(path:string,body?:unknown,signal?:AbortSignal,method:'POST'|'PATCH'|'DELETE'='POST',acceptStatus?:(status:number)=>void):Promise<T> {
-    if(body!==undefined&&!this.token)await this.csrf(signal);
-    const response=await this.fetcher('/api/v1/'+path,{method:body===undefined?'GET':method,credentials:'same-origin',cache:'no-store',redirect:'error',signal,
-      headers:body===undefined?{Accept:'application/json'}:{Accept:'application/json','Content-Type':'application/json','X-CSRFToken':this.token},body:body===undefined?undefined:JSON.stringify(body)});
-    await this.check(response);
-    acceptStatus?.(response.status);
-    if(!response.headers.get('Content-Type')?.includes('application/json'))throw new ApiError(502,'invalid_response','Expected API JSON, received a different response');
-    try{return await response.json() as T;}catch(error){if(signal?.aborted||(error instanceof Error&&error.name==='AbortError'))throw error;throw new ApiError(502,'invalid_response','Invalid API JSON');}
-  }
-  async csrf(signal?:AbortSignal):Promise<string> {
-    if(this.csrfPending){await this.csrfPending;return this.token;}
-    this.csrfPending=(async()=>{const data=await this.json<{csrf_token:string}>('auth/csrf/',undefined,signal);if(typeof data.csrf_token!=='string'||!data.csrf_token)throw new ApiError(502,'invalid_response','Missing CSRF token');this.token=data.csrf_token;})();
-    try{await this.csrfPending;return this.token;}finally{this.csrfPending=null;}
-  }
   async startGoogleAuth(signal?:AbortSignal):Promise<void> {
     const caps=await this.capabilities(signal);
     if(caps.google_oauth!==true)throw new ApiError(400,'oauth_unavailable','Google sign-in is not configured on this server.');
